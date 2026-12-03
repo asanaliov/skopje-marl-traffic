@@ -10,23 +10,26 @@ the junctions, and a shared DQN; tabular Q-learning variants were compared earli
 ## Results (real_signals)
 
 Final network (`SKOPJE_NETWORK=real_signals`). Learned controllers train for 300 episodes on demand seed 42 and are
-evaluated on seeds 42, 43 and 44. Values are means over the three seeds; two numbers mean two training runs with
-different torch seeds. Low and peak were trained once per setting.
+evaluated on seeds 42, 43 and 44. Values are the mean ± standard deviation over the three seeds (the spread comes
+from the demand, not from training); two values mean two training runs with different torch seeds. Low and peak
+were trained once per setting.
 
 | Controller | Low wait (s) | Medium wait (s) | High wait (s) | High: vehicles left | Peak wait (s) | Peak: vehicles left |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `static_fixed_time` | 10.60 | 14.49 | 19.04 | 4–20 | 21.82 | 206–315 |
-| `webster_fixed_time` | 6.20 | 8.78 | 14.01 | 17–43 | 17.27 | 131–700 |
-| `imported_actuated` | 5.68 | 7.44 | **12.32** | 0–2 | **11.91** | 5–13 |
-| `marl_deep_ppo` | 5.42 | 8.10 / 7.95 | 15.95 | 165–174 | 19.74 | 388–463 |
-| `marl_attention_ppo` | 5.70 | 8.66 / 8.74 | 16.53 | 98–103 | 16.50 | 198–299 |
-| `marl_deep_dqn`, SB3 default settings | – | 8.23 / 8.52 | 16.34 | 153–159 | – | – |
-| `marl_deep_dqn`, lr 3e-4 + 1680 steps | 5.20 | 7.78 / 7.80 | 13.46 | 1–7 | 14.30 | 135–229 |
-| `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | **4.78** | **7.35** | 12.84 | 0–2 | 13.76 | 49–211 |
+| `static_fixed_time` | 10.60 ±0.03 | 14.49 ±0.16 | 19.04 ±0.45 | 4–20 | 21.82 ±1.81 | 206–315 |
+| `webster_fixed_time` | 6.20 ±0.25 | 8.78 ±0.08 | 14.01 ±0.29 | 17–43 | 17.27 ±3.86 | 131–700 |
+| `imported_actuated` | 5.68 ±0.20 | 7.44 ±0.25 | **12.32** ±0.23 | 0–2 | **11.91** ±0.28 | 5–13 |
+| `marl_deep_ppo` | 5.42 ±0.05 | 8.10 ±0.18 / 7.95 ±0.08 | 15.95 ±0.58 | 165–174 | 19.74 ±1.02 | 388–463 |
+| `marl_attention_ppo` | 5.70 ±0.07 | 8.66 ±0.03 / 8.74 ±0.18 | 16.53 ±0.72 | 98–103 | 16.50 ±0.80 | 198–299 |
+| `marl_deep_dqn`, SB3 default settings | – | 8.23 ±0.49 / 8.52 ±0.16 | 16.34 ±0.20 | 153–159 | – | – |
+| `marl_deep_dqn`, lr 3e-4 + 1680 steps | 5.20 ±0.25 | 7.78 ±0.21 / 7.80 ±0.22 | 13.46 ±0.27 | 1–7 | 14.30 ±1.46 | 135–229 |
+| `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | **4.78** ±0.22 | **7.35** ±0.33 | 12.84 ±0.41 | 0–2 | 13.76 ±1.66 | 49–211 |
 
 - RL beats fixed-time control: the default DQN is 49% better than static and 16% better than Webster on medium.
 - Against actuated control the default DQN wins on low (16% better), ties on medium (0.09 s, inside the 0.3 s
   run-to-run noise), and is 4% behind on high and 16% behind on peak. Plain PPO also beats actuated on low.
+- The spread across seeds is often as large as the gap between controllers. On peak, actuated stays within
+  ±0.28 s while every learned controller varies by ±0.8–1.7 s.
 - On peak, the seed-42 Webster plan gridlocks on seed 43 (21.67 s, 700 vehicles left) but not on 42 and 44
   (14.49 s, 15.64 s): the known weakness of a fixed plan under different demand.
 - Self-attention does not help: about 0.7 s worse than the same PPO without attention, in both training runs.
