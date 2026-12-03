@@ -56,7 +56,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="With --resume: episodes that only refill the (unsaved) replay buffer "
         "before updates start again (default: 0).",
     )
-    train.add_argument("--learning-rate", type=_positive_float, default=3e-4)
+    train.add_argument("--learning-rate", type=_positive_float, default=1e-3)
     train.add_argument(
         "--lr-decay",
         action=argparse.BooleanOptionalAction,
@@ -64,7 +64,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="Decay the learning rate linearly to zero over --episodes (default: on).",
     )
     train.add_argument("--buffer-size", type=_positive_int, default=200_000)
-    train.add_argument("--gradient-steps", type=_positive_int, default=1680)
+    train.add_argument("--gradient-steps", type=_positive_int, default=3360)
     train.add_argument("--target-update-steps", type=_positive_int, default=1000)
     train.add_argument(
         "--exploration-fraction",

@@ -11,26 +11,27 @@ the junctions, and a shared DQN; tabular Q-learning variants were compared earli
 
 Final network (`SKOPJE_NETWORK=real_signals`). Learned controllers train for 300 episodes on demand seed 42 and are
 evaluated on seeds 42, 43 and 44. Values are means over the three seeds; two numbers mean two training runs with
-different torch seeds. Low and peak were trained once, with the current (tuned) defaults.
+different torch seeds. Low and peak were trained once per setting.
 
 | Controller | Low wait (s) | Medium wait (s) | High wait (s) | High: vehicles left | Peak wait (s) | Peak: vehicles left |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `static_fixed_time` | 10.60 | 14.49 | 19.04 | 4–20 | 21.82 | 206–315 |
 | `webster_fixed_time` | 6.20 | 8.78 | 14.01 | 17–43 | 17.27 | 131–700 |
-| `imported_actuated` | 5.68 | **7.44** | **12.32** | 0–2 | **11.91** | 5–13 |
+| `imported_actuated` | 5.68 | 7.44 | **12.32** | 0–2 | **11.91** | 5–13 |
 | `marl_deep_ppo` | 5.42 | 8.10 / 7.95 | 15.95 | 165–174 | 19.74 | 388–463 |
 | `marl_attention_ppo` | 5.70 | 8.66 / 8.74 | 16.53 | 98–103 | 16.50 | 198–299 |
 | `marl_deep_dqn`, SB3 default settings | – | 8.23 / 8.52 | 16.34 | 153–159 | – | – |
-| `marl_deep_dqn`, tuned (current defaults) | **5.20** | 7.78 / 7.80 | 13.46 | 1–7 | 14.30 | 135–229 |
+| `marl_deep_dqn`, lr 3e-4 + 1680 steps | 5.20 | 7.78 / 7.80 | 13.46 | 1–7 | 14.30 | 135–229 |
+| `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | **4.78** | **7.35** | 12.84 | 0–2 | 13.76 | 49–211 |
 
-- RL beats fixed-time control: tuned DQN is 46% better than static and 11% better than Webster on medium.
-- Actuated control is still best on medium, high and peak: tuned DQN is 4.7%, 9% and 20% behind. On low, tuned DQN
-  (8% better) and plain PPO beat it.
+- RL beats fixed-time control: the default DQN is 49% better than static and 16% better than Webster on medium.
+- Against actuated control the default DQN wins on low (16% better), ties on medium (0.09 s, inside the 0.3 s
+  run-to-run noise), and is 4% behind on high and 16% behind on peak. Plain PPO also beats actuated on low.
 - On peak, the seed-42 Webster plan gridlocks on seed 43 (21.67 s, 700 vehicles left) but not on 42 and 44
   (14.49 s, 15.64 s): the known weakness of a fixed plan under different demand.
 - Self-attention does not help: about 0.7 s worse than the same PPO without attention, in both training runs.
 - On high, both PPOs jam at A26 (Kuzman): a queue grows past the 150 m the agent observes, so neither its
-  observation nor its reward sees it. Tuned DQN, with the same observation, serves that approach and leaves 1–7 vehicles.
+  observation nor its reward sees it. Both tuned DQNs, with the same observation, serve that approach and leave 0–7 vehicles.
 - 500 episodes instead of 300 did not help (attention PPO on high: 16.75 s).
 
 **Metric.** "Wait" is the mean over all vehicles of SUMO's accumulated waiting time, counted over a 100 s window
@@ -38,7 +39,8 @@ different torch seeds. Low and peak were trained once, with the current (tuned) 
 at the end (3600 s of demand plus 600 s without new vehicles) are reported next to it.
 
 Raw rows: `results/real_signals/experiments.csv`, `torchseed1.csv` (second training runs), `test_ep500.csv`,
-`tuning/` (PPO tuning) and `tuning_dqn/` (DQN tuning and the tuned DQN; `*_lr3e-4_grad1680.csv` per scenario).
+`tuning/` (PPO tuning) and `tuning_dqn/` (DQN tuning and the tuned DQNs; `*_lr3e-4_grad1680.csv` and
+`*_lr1e-3_grad3360.csv` per scenario).
 
 ## How the settings were chosen
 
@@ -71,13 +73,15 @@ into a replay buffer of the last 200,000, and after each episode the network tak
 | smaller replay buffer | 50,000 | 8.31 |
 | slower target network | synced every 5000 steps | 8.39 |
 | less exploration | random actions in the first 10% of episodes | 8.56 |
-| **lr 3e-4 + 1680 steps** | both (current defaults) | **7.78 / 7.80** |
+| lr 3e-4 + 1680 steps | both | 7.78 / 7.80 |
 | lr 1e-3 + 1680 steps | even bigger learning rate | 7.50 (one run) |
 | lr 3e-4 + 3360 steps | 4x the default steps | 7.49 (one run) |
 | bigger network | 2x256 | 7.84 |
+| **lr 1e-3 + 3360 steps** | both raised again (current defaults) | **7.35** (one run) |
 
 No single change beat the run-to-run noise; the combination did, in both runs, and the same settings removed the
-A26 jam on high. Learning more from each sample helped; buffer size, target speed and network size did not.
+A26 jam on high. Raising both again (lr 1e-3, 3360 steps) beat lr 3e-4 + 1680 on all four scenarios, so it is the
+default. Learning more from each sample helped; buffer size, target speed and network size did not.
 
 ## Controllers
 

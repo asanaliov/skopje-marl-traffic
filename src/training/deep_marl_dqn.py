@@ -17,9 +17,10 @@ with the highest Q-value (epsilon-greedy while training).
   experience for that many episodes before training again, instead of fitting
   hard to a buffer holding a single episode.
 
-Defaults are the tuned settings (Nov 2026, medium, seeds 42-44): the SB3
-values, except learning rate 3e-4 and 1680 gradient steps per episode, which
-together beat every single change and transferred unchanged to high.
+Defaults are the tuned settings (Nov 2026, seeds 42-44): the SB3 values,
+except learning rate 1e-3 and 3360 gradient steps per episode. Round 2 found
+lr 3e-4 + 1680 steps; raising each further helped on medium, and the
+combination beat lr 3e-4 + 1680 on low, medium, high and peak.
 """
 
 from __future__ import annotations
@@ -40,12 +41,12 @@ CONTROLLER_NAME = "marl_deep_dqn"
 class DqnConfig(DeepMarlConfig):
     """Deep MARL settings with the tuned DQN defaults."""
 
-    learning_rate: float = 3e-4
+    learning_rate: float = 1e-3
     max_grad_norm: float = 10.0
     minibatch_size: int = 256
     buffer_size: int = 200_000
-    gradient_steps: int = 1680
-    """Gradient steps after each episode, two per decision step."""
+    gradient_steps: int = 3360
+    """Gradient steps after each episode, four per decision step."""
     target_update_steps: int = 1000
     epsilon_start: float = 1.0
     epsilon_end: float = 0.05
