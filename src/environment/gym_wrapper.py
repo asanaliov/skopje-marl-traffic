@@ -108,6 +108,8 @@ class AgentSpaceSpec:
     agent_id: str
     lane_count: int
     phase_count: int
+    exit_lanes: bool = False
+    """Whether one exit-lane count per lane follows the phase one-hot."""
 
     def __post_init__(self) -> None:
         """Reject shapes that could not describe a real traffic light."""
@@ -128,6 +130,7 @@ class AgentSpaceSpec:
             LANE_FEATURE_COUNT * self.lane_count
             + PHASE_ELAPSED_FEATURE_COUNT
             + self.phase_count
+            + (self.lane_count if self.exit_lanes else 0)
         )
 
     def observation_space(self) -> spaces.Box:
@@ -147,6 +150,7 @@ def action_space() -> spaces.Discrete:
 
 def audited_space_specs(
     agent_ids: Iterable[str] | None = None,
+    exit_lanes: bool = False,
 ) -> Mapping[str, AgentSpaceSpec]:
     """Return observation shapes taken from the audited corridor metadata.
 
@@ -181,6 +185,7 @@ def audited_space_specs(
             agent_id=agent_id,
             lane_count=lane_count,
             phase_count=phase_count,
+            exit_lanes=exit_lanes,
         )
     return specs
 
@@ -260,7 +265,7 @@ class _CorridorRunner:
         self.space_specs = dict(
             space_specs
             if space_specs is not None
-            else audited_space_specs(config.agent_ids)
+            else audited_space_specs(config.agent_ids, config.observe_exit_lanes)
         )
         missing = [
             agent_id

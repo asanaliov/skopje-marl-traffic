@@ -76,6 +76,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     evaluate = sub.add_parser("evaluate")
     _common(evaluate)
     evaluate.add_argument("--hidden-size", type=_positive_int, default=128)
+    for command in (train, evaluate):
+        command.add_argument(
+            "--exit-lanes",
+            action="store_true",
+            help="Also observe each lane's exit-lane vehicle count (as max pressure uses).",
+        )
     evaluate.add_argument("--allow-cross-seed", action="store_true")
     return parser.parse_args(argv)
 
@@ -107,6 +113,7 @@ def main(argv=None) -> int:
         results_path=args.results_path,
         gui=args.gui,
         hidden_size=args.hidden_size,
+        observe_exit_lanes=args.exit_lanes,
     )
     print(
         f"Shared DQN over {len(args.agents)} agents: "

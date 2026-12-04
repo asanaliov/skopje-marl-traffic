@@ -146,6 +146,12 @@ class TrafficObservation:
     is_transition_phase: bool
     exit_vehicle_count: int = 0
     """Vehicles on the lanes this light feeds (counted only for the pressure reward)."""
+    exit_lane_counts: tuple[float, ...] = ()
+    """Per incoming lane, mean vehicles downstream of each lane it leads into.
+
+    Empty unless the environment observes exit lanes; when set, it adds one
+    feature per lane after the phase one-hot.
+    """
 
     def __post_init__(self) -> None:
         """Reject malformed or physically invalid observation values."""
@@ -155,6 +161,10 @@ class TrafficObservation:
             or self.exit_vehicle_count < 0
         ):
             raise ValueError("exit_vehicle_count must be a non-negative integer.")
+        if self.exit_lane_counts and len(self.exit_lane_counts) != len(self.incoming_lane_ids):
+            raise ValueError("exit_lane_counts must have one value per incoming lane.")
+        if any(not math.isfinite(value) or value < 0 for value in self.exit_lane_counts):
+            raise ValueError("exit_lane_counts must contain finite non-negative values.")
         if not self.agent_id.strip():
             raise ValueError("agent_id must not be empty.")
         if not self.traffic_light_id.strip():
@@ -212,7 +222,8 @@ class TrafficObservation:
         Each lane contributes queue length, vehicle count, mean waiting time,
         and mean speed in ``incoming_lane_ids`` order.
         The lane features are followed by normalized phase elapsed time and a
-        one-hot vector of length ``phase_count`` for the current phase index.
+        one-hot vector of length ``phase_count`` for the current phase index,
+        then, when observed, one exit-lane count per lane.
         """
         if (
             not isinstance(phase_count, int)
@@ -263,6 +274,10 @@ class TrafficObservation:
         features.extend(
             1.0 if index == self.current_phase_index else 0.0
             for index in range(phase_count)
+        )
+        features.extend(
+            _clip_ratio(count, normalization.vehicle_count_cap)
+            for count in self.exit_lane_counts
         )
         return tuple(features)
 
