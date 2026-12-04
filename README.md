@@ -45,11 +45,36 @@ Raw rows: `results/real_signals/experiments.csv`, `torchseed1.csv` (second train
 `tuning/` (PPO tuning) and `tuning_dqn/` (DQN tuning and the tuned DQNs; `*_lr3e-4_grad1680.csv` and
 `*_lr1e-3_grad3360.csv` per scenario).
 
+### Held-out seeds 45–47
+
+Seeds 42–44 were also used to choose the settings, so this is the clean test: the same seed-42 checkpoints and the
+baselines, evaluated on demand seeds 45, 46 and 47, which were never used for training or tuning. Mean wait (s) over
+the three seeds, with the range of vehicles left at the end in brackets. "–" means that checkpoint is not on this machine
+(medium/high PPO, attention PPO and lr 3e-4 DQN were trained on the second machine).
+
+| Controller | Low | Medium | High | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| `static_fixed_time` | 10.13 (0–1) | 14.36 (1–5) | 18.83 (4–52) | 19.77 (129–205) |
+| `webster_fixed_time` | 6.17 (0–1) | 8.55 (1–2) | 13.56 (9–18) | 16.28 (136–290) |
+| `imported_actuated` | 5.28 (0–1) | **7.42** (0–2) | **11.79** (1–3) | **11.62** (1–9) |
+| `marl_deep_ppo` | 5.20 (0–1) | – | – | 19.61 (381–458) |
+| `marl_attention_ppo` | 5.70 (0–1) | – | – | 16.78 (225–289) |
+| `marl_deep_dqn`, tuned (lr 3e-4, 1680 steps) | 4.96 (0–1) | – | – | 12.43 (49–120) |
+| `marl_deep_dqn`, lr 1e-3, 3360 steps | **4.79** (0–1) | 7.61 (0–2) | 12.65 (1–7) | 12.34 (14–73) |
+
+- The ranking from seeds 42–44 holds, so tuning on those seeds did not overfit them. DQN beats actuated on low
+  (9% with lr 1e-3) and is close behind on medium, high and peak (3%, 7% and 6%). PPO and attention PPO still jam on peak.
+- Seeds 45–47 are slightly easier for most controllers (e.g. actuated high 11.79 vs 12.32, peak 11.62 vs 11.91),
+  so compare controllers within one seed set, not across sets.
+
+Raw rows: `results/real_signals/seeds_45_47/seeds_45_47.csv`; `run_eval.py` in the same folder
+reruns them (demand for seeds 45–47 is generated as described under Running).
+
 ## How the settings were chosen
 
 Change one setting at a time from the current best, train on seed 42, evaluate on seeds 42–44; tune on medium,
 then confirm on high. Promising changes get a second training run, because two runs of the same settings can differ
-by up to 0.3 s. Caveat: tuning and evaluation used the same seeds; a final evaluation on seeds 45–47 is planned.
+by up to 0.3 s. Tuning and evaluation used the same seeds, so the final check is on held-out seeds 45–47 (table above).
 
 **PPO** (tuned on attention PPO, 150 episodes per run; plain PPO shares the defaults). Runs a–p were on the network
 before #78 (the Kuzman fix), F on the fixed one.
@@ -210,4 +235,4 @@ Design notes in `sumo/skopje/documentation/`: `selected_corridor.md`, `traffic_d
 `traffic_agent_interface.md`, `real_signals_network.md`, and one file per baseline.
 
 **Status.** Done: baselines, tabular and deep MARL, PPO and DQN tuning, `real_signals`, low, medium, high and peak results.
-In progress: evaluation on seeds 45–47. Not done: demand calibrated to measured counts.
+Partly done: held-out evaluation on seeds 45–47 (medium/high PPO, attention PPO and lr 3e-4 DQN missing). Not done: demand calibrated to measured counts.
