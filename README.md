@@ -19,11 +19,12 @@ were trained once per setting.
 | `static_fixed_time` | 10.60 ±0.03 | 14.49 ±0.16 | 19.04 ±0.45 | 4–20 | 21.82 ±1.81 | 206–315 |
 | `webster_fixed_time` | 6.20 ±0.25 | 8.78 ±0.08 | 14.01 ±0.29 | 17–43 | 17.27 ±3.86 | 131–700 |
 | `imported_actuated` | 5.68 ±0.20 | 7.44 ±0.25 | **12.32** ±0.23 | 0–2 | **11.91** ±0.28 | 5–13 |
+| `max_pressure` | **4.73** ±0.32 | **6.94** ±0.34 | 14.05 ±1.34 | 47–218 | 13.45 ±0.37 | 64–112 |
 | `marl_deep_ppo` | 5.42 ±0.05 | 8.10 ±0.18 / 7.95 ±0.08 | 15.95 ±0.58 | 165–174 | 19.74 ±1.02 | 388–463 |
 | `marl_attention_ppo` | 5.70 ±0.07 | 8.66 ±0.03 / 8.74 ±0.18 | 16.53 ±0.72 | 98–103 | 16.50 ±0.80 | 198–299 |
 | `marl_deep_dqn`, SB3 default settings | – | 8.23 ±0.49 / 8.52 ±0.16 | 16.34 ±0.20 | 153–159 | – | – |
 | `marl_deep_dqn`, lr 3e-4 + 1680 steps | 5.20 ±0.25 | 7.78 ±0.21 / 7.80 ±0.22 | 13.46 ±0.27 | 1–7 | 14.30 ±1.46 | 135–229 |
-| `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | **4.78** ±0.22 | **7.35** ±0.33 | 12.84 ±0.41 | 0–2 | 13.76 ±1.66 | 49–211 |
+| `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | 4.78 ±0.22 | 7.35 ±0.33 | 12.84 ±0.41 | 0–2 | 13.76 ±1.66 | 49–211 |
 
 - RL beats fixed-time control: the default DQN is 49% better than static and 16% better than Webster on medium.
 - Against actuated control the default DQN wins on low (16% better), ties on medium (0.09 s, inside the 0.3 s
@@ -36,6 +37,9 @@ were trained once per setting.
 - On high, both PPOs jam at A26 (Kuzman): a queue grows past the 150 m the agent observes, so neither its
   observation nor its reward sees it. Both tuned DQNs, with the same observation, serve that approach and leave 0–7 vehicles.
 - 500 episodes instead of 300 did not help (attention PPO on high: 16.75 s).
+- Max pressure, a fixed rule with no training, is the best controller on low and medium (0.4 s ahead of the DQN on
+  medium) but jams on high and peak; on high it is A26 again, like PPO. With the same 150 m view it cannot see the
+  end of the A26 queue; see [Max pressure](#max-pressure).
 
 **Metric.** "Wait" is the mean over all vehicles of SUMO's accumulated waiting time, counted over a 100 s window
 (SUMO's `--waiting-time-memory` default). Stuck vehicles count at most 100 s each, so vehicles still in the network
@@ -55,21 +59,51 @@ the three seeds, with the range of vehicles left at the end in brackets.
 | --- | ---: | ---: | ---: | ---: |
 | `static_fixed_time` | 10.13 (0–1) | 14.36 (1–5) | 18.83 (4–52) | 19.77 (129–205) |
 | `webster_fixed_time` | 6.17 (0–1) | 8.55 (1–2) | 13.56 (9–18) | 16.28 (136–290) |
-| `imported_actuated` | 5.28 (0–1) | **7.42** (0–2) | **11.79** (1–3) | **11.62** (1–9) |
+| `imported_actuated` | 5.28 (0–1) | 7.42 (0–2) | **11.79** (1–3) | **11.62** (1–9) |
+| `max_pressure` | **4.69** (0–1) | **6.99** (0–2) | 12.71 (11–82) | 12.59 (5–28) |
 | `marl_deep_ppo` | 5.20 (0–1) | 8.26 (1–2) | 15.70 (146–180) | 19.61 (381–458) |
 | `marl_attention_ppo` | 5.70 (0–1) | 8.96 (1–2) | 15.50 (72–73) | 16.78 (225–289) |
 | `marl_deep_dqn`, tuned (lr 3e-4, 1680 steps) | 4.96 (0–1) | 7.56 (0–2) | 12.76 (0–2) | 12.43 (49–120) |
-| `marl_deep_dqn`, lr 1e-3, 3360 steps | **4.79** (0–1) | 7.61 (0–2) | 12.65 (1–7) | 12.34 (14–73) |
+| `marl_deep_dqn`, lr 1e-3, 3360 steps | 4.79 (0–1) | 7.61 (0–2) | 12.65 (1–7) | 12.34 (14–73) |
 
 - The ranking from seeds 42–44 holds, so tuning on those seeds did not overfit them. DQN beats actuated on low
   (9% with lr 1e-3) and is close behind on medium, high and peak (3%, 7% and 6%). PPO and attention PPO still jam on peak.
 - Seeds 45–47 are slightly easier for most controllers (e.g. actuated high 11.79 vs 12.32, peak 11.62 vs 11.91),
   so compare controllers within one seed set, not across sets.
+- Max pressure is again the best on low and medium, and behind the DQN and actuated on high and peak.
 
-Raw rows: `results/real_signals/seeds_45_47/seeds_45_47.csv`; `run_eval.py` in the same folder
-reruns them (demand for seeds 45–47 is generated as described under Running). The medium/high rows of PPO,
+Raw rows: `results/real_signals/seeds_45_47/seeds_45_47.csv` (max pressure, all seeds:
+`results/real_signals/max_pressure.csv`); `run_eval.py` in the same folder reruns them (demand for seeds 45–47 is generated as described under Running). The medium/high rows of PPO,
 attention PPO and the lr 3e-4 DQN were evaluated on the first machine from the same seed-42 checkpoints
 (`deep_marl_local_*`, `deep_marl_attention_local_*`, `tuning_dqn/lr3e-4_grad1680.pt`, `tuning_dqn/high_lr3e-4_grad1680.pt`).
+
+### Max pressure
+
+Max pressure (Varaiya, 2013) is the standard non-learning opponent for RL signal control. Every 5 s each light
+computes a pressure for each of its green phases: for every incoming lane the phase serves, the vehicles on that
+lane (up to 150 m upstream) minus the mean number of vehicles on the lanes it leads into, summed over the lanes. If
+another green phase has more pressure than the current one, the light asks for `NEXT_GREEN`, otherwise `KEEP`. It
+uses the agents' observation, actions and safety layer (7 s minimum, 60 s maximum green, original phase order), so
+only the decision rule differs from PPO and DQN. Because the phase order is fixed, it reaches the busiest phase by
+stepping through the cycle. Code: `src/baselines/max_pressure.py`.
+
+Variants tried on seeds 42–44 (mean wait in s):
+
+| Variant | Medium | High |
+| --- | ---: | ---: |
+| count only stopped vehicles (7 s minimum green) | 8.58 | 14.94 |
+| stopped vehicles, 10 / 15 / 20 / 25 s minimum green (medium only) | 10.25 / 10.85 / 12.17 / 13.09 | – |
+| move on only if the *next* green phase has more pressure (stopped vehicles) | 10.62 | – |
+| **count all vehicles (as PressLight and CityFlow do; chosen)** | **6.94** | 14.05 |
+| all vehicles, exit lanes counted up to 150 m downstream | 7.16 | 13.74 |
+| all vehicles, 300 m view instead of 150 m (not comparable with the agents) | 7.59 | 13.42 |
+
+- With a 7 s minimum green it switches often (180–300 phase changes per hour per light on medium); longer minimum
+  greens were worse, because the fixed order makes it give every phase on the way to the busiest one a full minimum green.
+- On high it jams at A26 like PPO (92 vehicles queued within 150 m of A26 at the end of demand on seed 44; A9 and A18 then fill
+  up): the queue grows past 150 m, so the extra vehicles add no pressure, and A26's last phase serves a single lane
+  against phases with two or three. With a 300 m view, 11–29 vehicles are
+  left on high instead of 47–218. The tuned DQN clears A26 with the same 150 m view.
 
 ## How the settings were chosen
 
@@ -119,6 +153,7 @@ default. Learning more from each sample helped; buffer size, target speed and ne
 | `static_fixed_time` | fixed 30 s greens, original phase order |
 | `webster_fixed_time` | fixed plans optimised with Webster's method (`real_signals` only) |
 | `imported_actuated` | SUMO actuated programs: extend green while detectors see traffic, 7–60 s |
+| `max_pressure` | moves on when another green phase has more pressure (vehicles waiting − vehicles on the exit lanes); same view and actions as the agents |
 | `marl_deep_ppo` | one PPO network shared by all 8 agents; local observation and reward |
 | `marl_attention_ppo` | the same, plus one self-attention layer across the junctions (needs all 8 observations at run time) |
 | `marl_deep_dqn` | shared Double DQN with replay buffer and target network; same observation, reward and network size |
@@ -159,6 +194,7 @@ Baselines (no training):
 python scripts/experiments/run_static_fixed_time_suite.py --scenarios medium high --seeds 42 43 44
 python scripts/experiments/run_imported_actuated_suite.py --scenarios medium high --seed 42
 python scripts/experiments/run_imported_actuated_experiment.py --scenario medium --seed 42 --webster
+python scripts/experiments/run_max_pressure.py --scenario medium --seed 42 --results-path results/real_signals/max_pressure.csv
 ```
 
 Learned controllers: the same pattern for `run_deep_marl.py` (PPO), `run_attention_ppo.py` and `run_dqn.py`:
