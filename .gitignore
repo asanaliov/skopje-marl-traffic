@@ -79,3 +79,4 @@ results/**/*.lock
 !results/real_signals/tuning/*.csv
 !results/real_signals/tuning_dqn/*.csv
 !results/real_signals/seeds_45_47/seeds_45_47.csv
+!results/real_signals/max_pressure.csv
