@@ -72,6 +72,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         default=0.3,
         help="Share of --episodes over which epsilon falls from 1.0 to 0.05 (default: 0.3).",
     )
+    train.add_argument(
+        "--gamma",
+        type=_positive_float,
+        default=0.99,
+        help="Discount per decision step (default: 0.99).",
+    )
     train.add_argument("--torch-seed", type=int, default=0)
     evaluate = sub.add_parser("evaluate")
     _common(evaluate)
@@ -122,6 +128,7 @@ def main(argv=None) -> int:
             gradient_steps=args.gradient_steps,
             target_update_steps=args.target_update_steps,
             exploration_fraction=args.exploration_fraction,
+            gamma=args.gamma,
             torch_seed=args.torch_seed,
             resume_warmup_episodes=args.resume_warmup,
         )
