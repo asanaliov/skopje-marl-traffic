@@ -93,6 +93,7 @@ _HYPERPARAMETERS = (
     "decision_interval_seconds",
     "approach_range_m",
     "minimum_green_seconds",
+    "actuated_base",
     "switch_penalty",
     "waiting_weight",
     "episode_seconds",
@@ -104,6 +105,7 @@ _ADDED_HYPERPARAMETER_DEFAULTS = {
     "learning_rate_decay": False,
     "approach_range_m": 0.0,
     "minimum_green_seconds": 10.0,
+    "actuated_base": False,
     "switch_penalty": 0.0,
     "waiting_weight": 0.1,
 }
@@ -134,6 +136,8 @@ class DeepMarlConfig:
     decision_interval_seconds: float = 5.0
     approach_range_m: float = 150.0
     minimum_green_seconds: float = 7.0
+    actuated_base: bool = False
+    """Act on top of the actuated programs: KEEP defers to actuated, NEXT_GREEN ends the green."""
     switch_penalty: float = 0.0
     waiting_weight: float = 0.1
     """Weight of the summed lane mean waiting time in the local reward."""
@@ -287,7 +291,12 @@ class DeepMarlTrainer:
 
     controller_name = CONTROLLER_NAME
     hyperparameters = _HYPERPARAMETERS
-    evaluation_hyperparameters = ("hidden_size", "approach_range_m", "minimum_green_seconds")
+    evaluation_hyperparameters = (
+        "hidden_size",
+        "approach_range_m",
+        "minimum_green_seconds",
+        "actuated_base",
+    )
     """Settings that change what a checkpoint's weights mean."""
     log_names = ("policy_loss", "value_loss", "entropy")
     """Names printed for the three values ``_update`` returns."""
@@ -347,6 +356,7 @@ class DeepMarlTrainer:
             ),
             gui=cfg.gui,
             reward_mode=cfg.reward_mode,
+            actuated_base=cfg.actuated_base,
         )
 
     # -------------------------------------------------------------- episodes

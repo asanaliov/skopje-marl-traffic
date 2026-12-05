@@ -703,3 +703,17 @@ def test_libsumo_switch_refuses_the_gui(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("SKOPJE_LIBSUMO", "1")
     with pytest.raises(RuntimeError, match="no GUI"):
         environment_module._load_traci(use_gui=True)
+
+
+def test_actuated_base_leaves_keep_to_the_actuated_program() -> None:
+    """With actuated_base, KEEP touches nothing and NEXT_GREEN still acts."""
+    config = MultiAgentEnvironmentConfig(agent_ids=("A19", "A26"), actuated_base=True)
+    environment, _traci, factory = make_environment(config)
+
+    environment.reset()
+    result = environment.step({"A19": TrafficAction.KEEP, "A26": TrafficAction.NEXT_GREEN})
+
+    assert factory.signals["A19"].actions == []
+    assert factory.signals["A26"].actions == [TrafficAction.NEXT_GREEN]
+    assert set(result.info["action_results"]) == {"A26"}
+    environment.close()
