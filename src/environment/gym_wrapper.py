@@ -57,6 +57,7 @@ from src.environment.multi_agent_environment import (
 from src.environment.observations import (
     ObservationNormalizationConfig,
     TrafficObservation,
+    range_scaled_normalization,
 )
 from src.environment.selected_corridor import (
     SELECTED_CORRIDOR,
@@ -256,7 +257,9 @@ class _CorridorRunner:
             raise TypeError("config must be a MultiAgentEnvironmentConfig.")
         self.config = config
         self._environment_factory = environment_factory
-        self._normalization = normalization
+        self._normalization = normalization or range_scaled_normalization(
+            config.approach_range_m
+        )
         self.space_specs = dict(
             space_specs
             if space_specs is not None
