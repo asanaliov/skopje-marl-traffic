@@ -187,3 +187,16 @@ def test_actuated_base_reaches_the_environment_and_guards_evaluation(tmp_path):
     hybrid.save_checkpoint()
     with pytest.raises(ValueError, match="actuated_base"):
         trainer(False).load_checkpoint(for_training=False)
+
+
+def test_checkpoint_without_exit_lanes_refuses_an_exit_lane_evaluation(tmp_path):
+    make_trainer(tmp_path).save_checkpoint()
+    with pytest.raises(ValueError, match="observe_exit_lanes"):
+        make_trainer(tmp_path, observe_exit_lanes=True).load_checkpoint(for_training=False)
+
+
+def test_run_script_exit_lanes_flag():
+    from scripts.experiments.run_dqn import parse_args
+
+    assert parse_args(["train", "--scenario", "medium", "--exit-lanes"]).exit_lanes
+    assert not parse_args(["evaluate", "--scenario", "medium"]).exit_lanes

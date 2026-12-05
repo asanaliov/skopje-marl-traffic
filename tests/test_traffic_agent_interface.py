@@ -704,3 +704,44 @@ def test_interface_sources_do_not_start_sumo_or_import_evaluation() -> None:
     assert ".start(" not in combined_source
     assert ".close(" not in combined_source
     assert "setProgramLogic" not in combined_source
+
+
+def test_exit_lanes_are_not_observed_by_default() -> None:
+    """Without observe_lane_exits the observation and its features stay unchanged."""
+    signal, _ = make_signal()
+    observation = signal.observe()
+    assert observation.exit_lane_counts == ()
+    assert len(observation.normalized_features(len(DEFAULT_PHASE_STATES))) == (
+        4 * 2 + 1 + len(DEFAULT_PHASE_STATES)
+    )
+
+
+def test_lane_exits_average_the_vehicles_downstream_of_each_exit() -> None:
+    """Each incoming lane gets the mean count over its exit groups, within range."""
+    signal, fake_traci = make_signal()
+    fake_traci.lane.vehicles.update({"out_a": ("v1", "v2"), "out_b": ("v3",), "far": ("v4", "v5")})
+    fake_traci.vehicle.getLanePosition = {"v4": 10.0, "v5": 90.0}.__getitem__
+    signal.set_lane_exits(
+        {
+            "lane_2": ((("out_a", None),), (("out_b", None), ("far", 50.0))),
+            "lane_1": ((("out_b", None),),),
+        }
+    )
+    observation = signal.observe()
+    assert observation.exit_lane_counts == (2.0, 1.0)
+    features = observation.normalized_features(len(DEFAULT_PHASE_STATES))
+    assert features[-2:] == (pytest.approx(2.0 / 30.0), pytest.approx(1.0 / 30.0))
+
+
+def test_lane_exits_for_an_unknown_lane_are_rejected() -> None:
+    signal, _ = make_signal()
+    with pytest.raises(ValueError, match="unknown lanes"):
+        signal.set_lane_exits({"nope": ()})
+
+
+def test_exit_lane_counts_need_one_finite_value_per_lane() -> None:
+    """A wrong length or a negative count is rejected."""
+    with pytest.raises(ValueError, match="one value per incoming lane"):
+        replace(make_observation(), exit_lane_counts=(1.0, 2.0))
+    with pytest.raises(ValueError, match="finite non-negative"):
+        replace(make_observation(), exit_lane_counts=(-1.0,))

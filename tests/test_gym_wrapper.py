@@ -499,3 +499,25 @@ def test_single_agent_environment_rejects_an_uncontrolled_agent() -> None:
     """Only corridor agents can be wrapped."""
     with pytest.raises(ValueError, match="Unknown selected agent IDs"):
         SingleAgentTrafficEnv("A99")
+
+
+def test_exit_lanes_add_one_feature_per_lane() -> None:
+    """Observing exit lanes widens the space by the lane count, and only then."""
+    plain = audited_space_specs(("A19",))["A19"]
+    with_exits = audited_space_specs(("A19",), exit_lanes=True)["A19"]
+    assert with_exits.feature_count == plain.feature_count + plain.lane_count
+
+
+def test_caps_grow_with_a_longer_approach_range_and_stay_put_up_to_150_m():
+    from src.environment.observations import (
+        ObservationNormalizationConfig,
+        range_scaled_normalization,
+    )
+
+    assert range_scaled_normalization(0.0) is None
+    assert range_scaled_normalization(150.0) is None
+    scaled = range_scaled_normalization(600.0)
+    base = ObservationNormalizationConfig()
+    assert scaled.queue_cap == base.queue_cap * 4
+    assert scaled.vehicle_count_cap == base.vehicle_count_cap * 4
+    assert scaled.waiting_time_cap == base.waiting_time_cap

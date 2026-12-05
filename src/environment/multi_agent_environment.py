@@ -16,7 +16,11 @@ from typing import Any, Literal
 from src.config import SKOPJE_INITIAL_NETWORK_FILE
 from src.demand.scenarios import get_scenario
 from src.demand.xml_writer import scenario_output_files
-from src.environment.approach_lanes import build_approach_lanes, build_exit_lanes
+from src.environment.approach_lanes import (
+    build_approach_lanes,
+    build_exit_lanes,
+    build_lane_exits,
+)
 from src.environment.actions import (
     ActionPolicyConfig,
     ActionResult,
@@ -76,6 +80,8 @@ class MultiAgentEnvironmentConfig:
     """Observe each controlled lane this far upstream (0: the lane only)."""
     actuated_base: bool = False
     """KEEP leaves the light to its own actuated program; only NEXT_GREEN acts."""
+    observe_exit_lanes: bool = False
+    """Also observe, per incoming lane, the vehicles up to ``approach_range_m`` past its exits."""
 
     def __post_init__(self) -> None:
         """Validate values and normalize configured agents to corridor order."""
@@ -433,6 +439,19 @@ class MultiAgentTrafficEnvironment:
                         build_approach_lanes(
                             SKOPJE_INITIAL_NETWORK_FILE,
                             signal.incoming_lane_ids,
+                            self.config.approach_range_m,
+                            stop_traffic_light_ids=[
+                                tls_id
+                                for tls_id in SELECTED_CORRIDOR.agent_to_traffic_light.values()
+                                if tls_id != traffic_light_id
+                            ],
+                        )
+                    )
+                if self.config.observe_exit_lanes:
+                    signal.set_lane_exits(
+                        build_lane_exits(
+                            SKOPJE_INITIAL_NETWORK_FILE,
+                            traffic_light_id,
                             self.config.approach_range_m,
                             stop_traffic_light_ids=[
                                 tls_id

@@ -168,6 +168,7 @@ class TrafficSignal:
         self._incoming_lane_ids: tuple[str, ...] = ()
         self._approach_lanes: Mapping[str, tuple[tuple[str, float], ...]] = {}
         self._exit_lanes: tuple[tuple[str, float | None], ...] = ()
+        self._lane_exits: Mapping[str, tuple[str, ...]] = {}
         self._phase_index = 0
         self._phase_state = ""
         self._phase_start_time = 0.0
@@ -218,10 +219,33 @@ class TrafficSignal:
         """Count vehicles on these ``(lane, end position)`` pairs downstream."""
         self._exit_lanes = tuple(exit_lanes)
 
-    def _exit_vehicle_count(self) -> int:
-        """Vehicles on the exit lanes, within each lane's end position."""
+    def set_lane_exits(
+        self, lane_exits: Mapping[str, Sequence[Sequence[tuple[str, float | None]]]]
+    ) -> None:
+        """Also observe, per incoming lane, one downstream lane group per exit lane."""
+        unknown = set(lane_exits) - set(self._incoming_lane_ids)
+        if unknown:
+            raise ValueError(f"Lane exits for unknown lanes: {sorted(unknown)}.")
+        self._lane_exits = {
+            lane_id: tuple(tuple(group) for group in lane_exits.get(lane_id, ()))
+            for lane_id in self._incoming_lane_ids
+        }
+
+    def _exit_lane_counts(self) -> tuple[float, ...]:
+        """Mean vehicles per exit-lane group of each incoming lane (empty if not observed)."""
+        if not self._lane_exits:
+            return ()
+        counts = []
+        for lane_id in self._incoming_lane_ids:
+            groups = self._lane_exits[lane_id]
+            total = sum(self._count_within(group) for group in groups)
+            counts.append(float(total) / len(groups) if groups else 0.0)
+        return tuple(counts)
+
+    def _count_within(self, lanes: Sequence[tuple[str, float | None]]) -> int:
+        """Vehicles on ``(lane, end position)`` pairs, within each lane's end position."""
         count = 0
-        for lane_id, end in self._exit_lanes:
+        for lane_id, end in lanes:
             vehicle_ids = self._traci.lane.getLastStepVehicleIDs(lane_id)
             if end is None:
                 count += len(vehicle_ids)
@@ -235,6 +259,10 @@ class TrafficSignal:
                     raise
                 count += position <= end
         return count
+
+    def _exit_vehicle_count(self) -> int:
+        """Vehicles on the exit lanes, within each lane's end position."""
+        return self._count_within(self._exit_lanes)
 
     def _approach_vehicle_ids(self, lane_id: str) -> tuple[str, ...]:
         """Vehicles on the controlled lane plus those within range upstream."""
@@ -512,6 +540,7 @@ class TrafficSignal:
             is_green_phase=is_green_phase_state(self._phase_state),
             is_transition_phase=is_transition_phase_state(self._phase_state),
             exit_vehicle_count=self._exit_vehicle_count(),
+            exit_lane_counts=self._exit_lane_counts(),
         )
 
     def normalization_config(
