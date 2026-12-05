@@ -2,3 +2,4 @@ pytest
 ruff
 stable-baselines3
 torch
+scikit-learn
