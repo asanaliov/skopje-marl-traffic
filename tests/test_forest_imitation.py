@@ -86,3 +86,15 @@ def test_run_script_parses_train_and_evaluate():
     assert (trained.trees, trained.min_leaf, trained.hidden_size) == (200, 5, 128)
     evaluated = parse_args(["evaluate", "--scenario", "high", "--allow-cross-seed"])
     assert evaluated.allow_cross_seed
+
+
+def test_run_script_args_fill_the_shared_dqn_settings(tmp_path):
+    from scripts.experiments.run_dqn import common_settings
+    from scripts.experiments.run_forest import parse_args
+
+    for argv in (
+        ["train", "--scenario", "high", "--demos", "d.npz"],
+        ["evaluate", "--scenario", "high"],
+    ):
+        settings = common_settings(parse_args(argv), tmp_path / "forest.joblib")
+        assert not settings["actuated_base"] and not settings["dueling"]

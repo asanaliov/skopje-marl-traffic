@@ -189,6 +189,67 @@ def test_actuated_base_reaches_the_environment_and_guards_evaluation(tmp_path):
         trainer(False).load_checkpoint(for_training=False)
 
 
+def test_dueling_q_values_are_value_plus_centred_advantage():
+    from src.training.deep_marl_dqn import SharedQNetwork
+
+    network = SharedQNetwork(6, 8, dueling=True)
+    inputs = torch.rand(4, 6)
+    q_values, best = network(inputs)
+    features = network.body(inputs)
+    advantages = network.advantage_head(features)
+    expected = network.value_head(features) + advantages - advantages.mean(dim=-1, keepdim=True)
+    assert torch.allclose(q_values, expected)
+    assert torch.allclose(best, q_values.max(dim=-1).values)
+
+
+def test_noisy_layers_explore_in_training_and_use_mean_weights_in_eval():
+    from src.training.deep_marl_dqn import SharedQNetwork
+
+    network = SharedQNetwork(6, 8, noisy=True)
+    inputs = torch.rand(4, 6)
+    assert not torch.allclose(network(inputs)[0], network(inputs)[0])
+    network.eval()
+    assert torch.allclose(network(inputs)[0], network(inputs)[0])
+
+
+def test_prioritized_replay_prefers_large_errors_and_weights_the_bias():
+    from src.training.deep_marl_dqn import PrioritizedReplayBuffer
+
+    buffer = PrioritizedReplayBuffer(100, 3, alpha=1.0)
+    count = 10
+    buffer.add(
+        np.zeros((count, 3), np.float32),
+        np.zeros(count, np.int64),
+        np.arange(count, dtype=np.float32),
+        np.zeros((count, 3), np.float32),
+        np.zeros(count, np.float32),
+    )
+    assert (buffer.priorities[:count] == 1.0).all()
+    errors = np.full(count, 0.01)
+    errors[7] = 10.0
+    buffer.update_priorities(np.arange(count), errors)
+    batch = buffer.sample(2000, np.random.default_rng(0), beta=1.0)
+    assert (batch["index"] == 7).mean() > 0.9
+    assert float(batch["weights"].max()) == pytest.approx(1.0)
+    assert float(batch["weights"][batch["index"] == 7].mean()) < float(
+        batch["weights"][batch["index"] != 7].mean()
+    )
+    one = (np.zeros((1, 3), np.float32), np.zeros(1, np.int64), np.zeros(1, np.float32))
+    buffer.add(one[0], one[1], one[2], one[0], one[2])
+    assert buffer.priorities[count] == pytest.approx(buffer.max_priority)
+
+
+def test_pn_d3qn_trains_without_epsilon_and_guards_the_network_shape(tmp_path):
+    trainer = make_trainer(tmp_path, dueling=True, noisy=True, prioritized=True)
+    assert trainer.epsilon(1) == 0.0
+    assert trainer.priority_beta(1) == pytest.approx(0.4)
+    assert trainer.priority_beta(2) == pytest.approx(1.0)
+    summaries = trainer.train()
+    assert len(summaries) == 2
+    with pytest.raises(ValueError, match="dueling"):
+        make_trainer(tmp_path).load_checkpoint(for_training=False)
+
+
 def test_actuated_hold_adds_a_third_q_value_and_needs_actuated_base(tmp_path):
     from src.training.deep_marl_dqn import DqnConfig, DqnTrainer
     from tests.test_gym_wrapper import FakeEnvironment, _specs

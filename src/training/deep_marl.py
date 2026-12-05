@@ -110,6 +110,11 @@ _ADDED_HYPERPARAMETER_DEFAULTS = {
     "minimum_green_seconds": 10.0,
     "actuated_base": False,
     "actuated_hold": False,
+    "dueling": False,
+    "noisy": False,
+    "prioritized": False,
+    "priority_alpha": 0.6,
+    "priority_beta_start": 0.4,
     "switch_penalty": 0.0,
     "waiting_weight": 0.1,
 }

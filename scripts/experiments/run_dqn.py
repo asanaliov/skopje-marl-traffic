@@ -93,6 +93,13 @@ def build_parser(description: str = __doc__.split("\n\n")[0]):
             action="store_true",
             help="With --actuated-base, add a third action that holds the green.",
         )
+        subparser.add_argument("--dueling", action="store_true", help="Dueling Q-network.")
+        subparser.add_argument(
+            "--noisy", action="store_true", help="Noisy linear layers instead of epsilon-greedy."
+        )
+    train.add_argument(
+        "--prioritized", action="store_true", help="Proportional prioritized replay."
+    )
     evaluate.add_argument("--hidden-size", type=_positive_int, default=128)
     for command in (train, evaluate):
         command.add_argument(
@@ -121,6 +128,8 @@ def common_settings(args: argparse.Namespace, checkpoint: Path) -> dict:
         minimum_green_seconds=args.min_green,
         actuated_base=args.actuated_base,
         actuated_hold=args.actuated_hold,
+        dueling=args.dueling,
+        noisy=args.noisy,
         switch_penalty=args.switch_penalty,
         waiting_weight=args.waiting_weight,
         reward_mode=args.reward_mode,
@@ -145,6 +154,7 @@ def train_settings(args: argparse.Namespace) -> dict:
         gamma=args.gamma,
         torch_seed=args.torch_seed,
         resume_warmup_episodes=args.resume_warmup,
+        prioritized=args.prioritized,
     )
 
 
