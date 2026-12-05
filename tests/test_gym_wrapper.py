@@ -501,6 +501,13 @@ def test_single_agent_environment_rejects_an_uncontrolled_agent() -> None:
         SingleAgentTrafficEnv("A99")
 
 
+def test_exit_lanes_add_one_feature_per_lane() -> None:
+    """Observing exit lanes widens the space by the lane count, and only then."""
+    plain = audited_space_specs(("A19",))["A19"]
+    with_exits = audited_space_specs(("A19",), exit_lanes=True)["A19"]
+    assert with_exits.feature_count == plain.feature_count + plain.lane_count
+
+
 def test_caps_grow_with_a_longer_approach_range_and_stay_put_up_to_150_m():
     from src.environment.observations import (
         ObservationNormalizationConfig,

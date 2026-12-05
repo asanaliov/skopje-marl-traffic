@@ -162,3 +162,16 @@ def test_fresh_runs_ignore_the_resume_warmup(tmp_path):
     before = [p.clone() for p in trainer.network.parameters()]
     trainer.train()
     assert not all(torch.equal(a, b) for a, b in zip(before, trainer.network.parameters()))
+
+
+def test_checkpoint_without_exit_lanes_refuses_an_exit_lane_evaluation(tmp_path):
+    make_trainer(tmp_path).save_checkpoint()
+    with pytest.raises(ValueError, match="observe_exit_lanes"):
+        make_trainer(tmp_path, observe_exit_lanes=True).load_checkpoint(for_training=False)
+
+
+def test_run_script_exit_lanes_flag():
+    from scripts.experiments.run_dqn import parse_args
+
+    assert parse_args(["train", "--scenario", "medium", "--exit-lanes"]).exit_lanes
+    assert not parse_args(["evaluate", "--scenario", "medium"]).exit_lanes
