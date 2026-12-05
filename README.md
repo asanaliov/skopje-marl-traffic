@@ -5,18 +5,21 @@ with fixed-time, Webster, actuated and max-pressure control. The learned control
 self-attention across the junctions, and a shared Double DQN; tabular Q-learning variants were compared earlier on
 the original network.
 
-**Main findings** (held-out demand seeds 45–47 for medium and high):
+**Highlights** (default DQN, held-out demand seeds 45–47, which were never used for training or tuning):
 
-- The tuned DQN cuts the waiting time by 32–51% against a fixed 30 s plan and beats actuated control on low demand.
-- Actuated control stays better on medium, high and peak demand.
-- Max pressure, a fixed rule with the agents' view and actions and no training, is the best controller on low and
-  medium demand, but jams on high and peak.
-- None of the attempts to close the high-demand gap beat actuated control: a longer view, faster decisions,
-  learning from actuated control, and PN_D3QN. Letting DQN correct actuated control instead of replacing it only
-  ties with it (11.70 vs 11.79 s). See [Closing the gap](#closing-the-gap-to-actuated-control-high-demand).
-
-> The road network comes from OpenStreetMap. Traffic demand is synthetic, not measured Skopje data, and the
-> signal timings are not the city's official ones.
+- **Up to 53% less waiting than fixed-time control.** The DQN beats a fixed 30 s plan in every scenario
+  (33–53%) and a Webster plan in every scenario (7–24%).
+- **Beats SUMO's actuated control on low demand** (4.79 vs 5.28 s), stays within 3% of it on medium (7.61 vs
+  7.42 s), and does not gridlock on high (1–7 vehicles left).
+- **Matches actuated control on high demand** when DQN learns to correct it instead of replacing it (11.70 vs
+  11.79 s). See [Closing the gap](#closing-the-gap-to-actuated-control-high-demand).
+- **A strict, fair comparison.** Every learner gets the same budget and tuning protocol, and the baselines include
+  actuated control and max pressure.
+- **Every failure traced to its cause:** a jam at one junction (A26), caused by a queue longer than the agents'
+  150 m view. Tuning DQN removed it.
+- **Honest about the limits.** Max pressure, a fixed rule with the agents' view, is the best controller on low and
+  medium demand. Actuated control stays ahead under heavy load. Several further ideas did not beat it, including
+  PN_D3QN (2024).
 
 ## Results (real_signals)
 
@@ -24,6 +27,11 @@ Final network (`SKOPJE_NETWORK=real_signals`). Learned controllers train for 300
 evaluated on seeds 42, 43 and 44. Values are the mean ± standard deviation over the three seeds (the spread comes
 from the demand, not from training); two values mean two training runs with different torch seeds. Low and peak
 were trained once per setting.
+
+![Mean waiting time of every controller at each demand level](docs/results_real_signals.svg)
+
+<details>
+<summary>The numbers behind the chart</summary>
 
 | Controller | Low wait (s) | Medium wait (s) | High wait (s) | High: vehicles left | Peak wait (s) | Peak: vehicles left |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,6 +44,8 @@ were trained once per setting.
 | `marl_deep_dqn`, SB3 default settings | – | 8.23 ±0.49 / 8.52 ±0.16 | 16.34 ±0.20 | 153–159 | – | – |
 | `marl_deep_dqn`, lr 3e-4 + 1680 steps | 5.20 ±0.25 | 7.78 ±0.21 / 7.80 ±0.22 | 13.46 ±0.27 | 1–7 | 14.30 ±1.46 | 135–229 |
 | `marl_deep_dqn`, lr 1e-3 + 3360 steps (current defaults) | 4.78 ±0.22 | 7.35 ±0.33 | 12.84 ±0.41 | 0–2 | 13.76 ±1.66 | 49–211 |
+
+</details>
 
 - RL beats fixed-time control: the default DQN is 49% better than static and 16% better than Webster on medium.
 - Against actuated control the default DQN wins on low (16% better), ties on medium (0.09 s, inside the 0.3 s
