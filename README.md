@@ -1,8 +1,19 @@
 # Adaptive Traffic Lights in Skopje with Multi-Agent RL
 
 Eight traffic lights on one Skopje corridor are controlled by reinforcement-learning agents in SUMO and compared
-with fixed-time and actuated control. The learned controllers are a shared PPO, PPO with self-attention across
-the junctions, and a shared DQN; tabular Q-learning variants were compared earlier on the original network.
+with fixed-time, Webster, actuated and max-pressure control. The learned controllers are a shared PPO, PPO with
+self-attention across the junctions, and a shared Double DQN; tabular Q-learning variants were compared earlier on
+the original network.
+
+**Main findings** (held-out demand seeds 45–47 for medium and high):
+
+- The tuned DQN cuts the waiting time by 32–51% against a fixed 30 s plan and beats actuated control on low demand.
+- Actuated control stays better on medium, high and peak demand.
+- Max pressure, a fixed rule with the agents' view and actions and no training, is the best controller on low and
+  medium demand, but jams on high and peak.
+- None of the attempts to close the high-demand gap beat actuated control: a longer view, faster decisions,
+  learning from actuated control, and PN_D3QN. Letting DQN correct actuated control instead of replacing it only
+  ties with it (11.70 vs 11.79 s). See [Closing the gap](#closing-the-gap-to-actuated-control-high-demand).
 
 > The road network comes from OpenStreetMap. Traffic demand is synthetic, not measured Skopje data, and the
 > signal timings are not the city's official ones.
@@ -33,7 +44,9 @@ were trained once per setting.
   ±0.28 s while every learned controller varies by ±0.8–1.7 s.
 - On peak, the seed-42 Webster plan gridlocks on seed 43 (21.67 s, 700 vehicles left) but not on 42 and 44
   (14.49 s, 15.64 s): the known weakness of a fixed plan under different demand.
-- Self-attention does not help: about 0.7 s worse than the same PPO without attention, in both training runs.
+- Self-attention does not help in light traffic: on medium it is about 0.7 s worse than the same PPO without
+  attention, in both training runs. Under heavy load it leaves fewer vehicles behind: 98–103 instead of 165–174 on
+  high, and 198–299 instead of 388–463 on peak.
 - On high, both PPOs jam at A26 (Kuzman): a queue grows past the 150 m the agent observes, so neither its
   observation nor its reward sees it. Both tuned DQNs, with the same observation, serve that approach and leave 0–7 vehicles.
 - 500 episodes instead of 300 did not help (attention PPO on high: 16.75 s).
@@ -76,6 +89,48 @@ Raw rows: `results/real_signals/seeds_45_47/seeds_45_47.csv` (max pressure, all 
 `results/real_signals/max_pressure.csv`); `run_eval.py` in the same folder reruns them (demand for seeds 45–47 is generated as described under Running). The medium/high rows of PPO,
 attention PPO and the lr 3e-4 DQN were evaluated on the first machine from the same seed-42 checkpoints
 (`deep_marl_local_*`, `deep_marl_attention_local_*`, `tuning_dqn/lr3e-4_grad1680.pt`, `tuning_dqn/high_lr3e-4_grad1680.pt`).
+
+### Closing the gap to actuated control (high demand)
+
+After tuning, DQN was still behind actuated control on high demand. Each attempt below starts from the default DQN
+(lr 1e-3, 3360 steps), changes one thing, and trains for 300 episodes on seed 42. "Selected" is the snapshot with the
+best result on seed 43 (snapshots at episodes 25–250 and the final one), evaluated on 45–47.
+
+Mean wait in seconds, with the range of vehicles left in brackets:
+
+| Attempt | Flags | Seeds 42–44 | Seeds 45–47 |
+| --- | --- | ---: | ---: |
+| `imported_actuated` | – | **12.32** (0–2) | 11.79 (1–3) |
+| DQN (default) | – | 12.84 (0–2) | 12.65 (1–7) |
+| 300 m view, caps scaled | `--approach-range 300` | 13.05 (0–4) | 12.60 (2–7) |
+| DQfD: pre-trained on 10 actuated episodes | `run_dqfd.py` | 12.90 (0–2) | 12.48 (1–2) |
+| random forest copy of actuated (no RL) | `run_forest.py` | 12.86 (0–2) | 12.39 (1–2) |
+| PN_D3QN | `--dueling --noisy --prioritized` | 13.10 (0–3) | 12.80 (1–2) |
+| PN_D3QN without noisy layers, selected ep. 250 | `--dueling --prioritized` | 13.29 (0–2) | 12.39 (1–1) |
+| DQN on top of actuated | `--actuated-base` | 12.76 (0–2) | 12.09 (0–3) |
+| the same, selected ep. 150 | `--actuated-base` | – | **11.70** (1–2) |
+| with a third HOLD action | `--actuated-base --actuated-hold` | 12.80 (0–2) | 12.14 (1–2) |
+| PN_D3QN on top of actuated | `--actuated-base --dueling --noisy --prioritized` | 12.68 (0–2) | 12.13 (0–2) |
+
+- **Seeing more** did not help. That covers the 300 m view above, and exit-lane counts in the observation
+  (`--exit-lanes`) on medium (7.46 vs 7.61 s).
+- **Deciding every 2 s** instead of 5 s (`--decision-interval 2 --gamma 0.996`, with gradient steps, target updates and buffer scaled by 2.5, so the
+  horizon and updates per decision stay the same) was much
+  worse: 17.20 s on seed 42 after 100 episodes, so the run was stopped. The Q-values of the two actions became
+  almost equal, a known weakness of Q-learning at small time steps.
+- **Copying actuated control** agreed with it on 92–93% of decisions. The copies still ended about 0.5 s behind it,
+  and RL did not improve on them. On seed 42, the agents' own reward also ranks actuated control first
+  (−57.3k vs −63.1k for DQN). So DQN is not optimising a different goal; it just does not find the better policy.
+- **PN_D3QN** (Cai & Wei, *Sci. Rep.* 14:14116, 2024) adds a dueling head, noisy-net exploration and prioritized
+  replay, each implemented as in its original paper and not tuned further. It learned more slowly than DQN and ended
+  level with it. In short runs, removing the noisy layers was the only change that made it learn faster, and the
+  full run without them was the best attempt at replacing actuated control. It was still 0.6 s behind.
+- **On top of actuated**: actuated control keeps running every second, and every 5 s each agent either leaves it
+  alone or ends the green early. The agent learned to act mainly at A19 and A20. The selected snapshot ties with
+  actuated control: better on seed 47, worse on 45 and 46. Its snapshots on seed 42 ranged from 12.28 to 13.89 s.
+
+Code: PRs #95–#103. Raw rows: `results/real_signals/{range,interval,dqfd,forest,hybrid,pn_d3qn,ckpt_select}/`
+(not in git).
 
 ### Max pressure
 
@@ -271,5 +326,7 @@ results/        result CSVs; checkpoints/ holds trained models
 Design notes in `sumo/skopje/documentation/`: `selected_corridor.md`, `traffic_demand.md`,
 `traffic_agent_interface.md`, `real_signals_network.md`, and one file per baseline.
 
-**Status.** Done: baselines, tabular and deep MARL, PPO and DQN tuning, `real_signals`, low, medium, high and peak results,
-and the held-out evaluation on seeds 45–47. Not done: demand calibrated to measured counts.
+**Status.**
+- Done: baselines (including max pressure), tabular and deep MARL, PPO and DQN tuning, `real_signals`, low, medium,
+  high and peak results, the held-out evaluation on seeds 45–47, and the high-demand gap experiments.
+- Not done: demand calibrated to measured counts, and training on many demand seeds.
