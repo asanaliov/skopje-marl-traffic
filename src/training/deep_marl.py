@@ -92,6 +92,7 @@ _HYPERPARAMETERS = (
     "reward_clip",
     "decision_interval_seconds",
     "approach_range_m",
+    "observe_exit_lanes",
     "minimum_green_seconds",
     "actuated_base",
     "actuated_hold",
@@ -105,6 +106,7 @@ _HYPERPARAMETERS = (
 _ADDED_HYPERPARAMETER_DEFAULTS = {
     "learning_rate_decay": False,
     "approach_range_m": 0.0,
+    "observe_exit_lanes": False,
     "minimum_green_seconds": 10.0,
     "actuated_base": False,
     "actuated_hold": False,
@@ -137,6 +139,8 @@ class DeepMarlConfig:
     cooldown_seconds: float = 600.0
     decision_interval_seconds: float = 5.0
     approach_range_m: float = 150.0
+    observe_exit_lanes: bool = False
+    """Add each lane's exit-lane vehicle count to the observation."""
     minimum_green_seconds: float = 7.0
     actuated_base: bool = False
     """Act on top of the actuated programs: KEEP defers to actuated, NEXT_GREEN ends the green."""
@@ -300,6 +304,7 @@ class DeepMarlTrainer:
     evaluation_hyperparameters = (
         "hidden_size",
         "approach_range_m",
+        "observe_exit_lanes",
         "minimum_green_seconds",
         "actuated_base",
         "actuated_hold",
@@ -319,7 +324,7 @@ class DeepMarlTrainer:
         self.config = config
         self._custom_factory = environment_factory
         self._space_specs = space_specs
-        specs = space_specs or audited_space_specs(config.agent_ids)
+        specs = space_specs or audited_space_specs(config.agent_ids, config.observe_exit_lanes)
         self.max_feature_count = max(s.feature_count for s in specs.values())
         self.input_size = self.max_feature_count + len(config.agent_ids)
         torch.manual_seed(config.torch_seed)
@@ -356,6 +361,7 @@ class DeepMarlTrainer:
             cooldown_seconds=cfg.cooldown_seconds,
             decision_interval_seconds=cfg.decision_interval_seconds,
             approach_range_m=cfg.approach_range_m,
+            observe_exit_lanes=cfg.observe_exit_lanes,
             action_policy=ActionPolicyConfig(minimum_green_seconds=cfg.minimum_green_seconds),
             reward_weights=RewardWeights(
                 waiting_weight=cfg.waiting_weight,

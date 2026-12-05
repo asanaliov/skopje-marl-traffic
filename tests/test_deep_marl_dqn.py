@@ -201,3 +201,16 @@ def test_actuated_hold_adds_a_third_q_value_and_needs_actuated_base(tmp_path):
         space_specs=_specs(("A19",)),
     )
     assert trainer.network.q_head.out_features == 3
+
+
+def test_checkpoint_without_exit_lanes_refuses_an_exit_lane_evaluation(tmp_path):
+    make_trainer(tmp_path).save_checkpoint()
+    with pytest.raises(ValueError, match="observe_exit_lanes"):
+        make_trainer(tmp_path, observe_exit_lanes=True).load_checkpoint(for_training=False)
+
+
+def test_run_script_exit_lanes_flag():
+    from scripts.experiments.run_dqn import parse_args
+
+    assert parse_args(["train", "--scenario", "medium", "--exit-lanes"]).exit_lanes
+    assert not parse_args(["evaluate", "--scenario", "medium"]).exit_lanes

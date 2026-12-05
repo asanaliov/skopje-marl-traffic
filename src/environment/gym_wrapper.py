@@ -57,6 +57,7 @@ from src.environment.multi_agent_environment import (
 from src.environment.observations import (
     ObservationNormalizationConfig,
     TrafficObservation,
+    range_scaled_normalization,
 )
 from src.environment.selected_corridor import (
     SELECTED_CORRIDOR,
@@ -108,6 +109,8 @@ class AgentSpaceSpec:
     agent_id: str
     lane_count: int
     phase_count: int
+    exit_lanes: bool = False
+    """Whether one exit-lane count per lane follows the phase one-hot."""
 
     def __post_init__(self) -> None:
         """Reject shapes that could not describe a real traffic light."""
@@ -128,6 +131,7 @@ class AgentSpaceSpec:
             LANE_FEATURE_COUNT * self.lane_count
             + PHASE_ELAPSED_FEATURE_COUNT
             + self.phase_count
+            + (self.lane_count if self.exit_lanes else 0)
         )
 
     def observation_space(self) -> spaces.Box:
@@ -147,6 +151,7 @@ def action_space(count: int = 2) -> spaces.Discrete:
 
 def audited_space_specs(
     agent_ids: Iterable[str] | None = None,
+    exit_lanes: bool = False,
 ) -> Mapping[str, AgentSpaceSpec]:
     """Return observation shapes taken from the audited corridor metadata.
 
@@ -181,6 +186,7 @@ def audited_space_specs(
             agent_id=agent_id,
             lane_count=lane_count,
             phase_count=phase_count,
+            exit_lanes=exit_lanes,
         )
     return specs
 
@@ -258,11 +264,13 @@ class _CorridorRunner:
             raise TypeError("config must be a MultiAgentEnvironmentConfig.")
         self.config = config
         self._environment_factory = environment_factory
-        self._normalization = normalization
+        self._normalization = normalization or range_scaled_normalization(
+            config.approach_range_m
+        )
         self.space_specs = dict(
             space_specs
             if space_specs is not None
-            else audited_space_specs(config.agent_ids)
+            else audited_space_specs(config.agent_ids, config.observe_exit_lanes)
         )
         missing = [
             agent_id
