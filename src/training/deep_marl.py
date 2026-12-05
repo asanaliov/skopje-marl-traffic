@@ -95,6 +95,7 @@ _HYPERPARAMETERS = (
     "observe_exit_lanes",
     "minimum_green_seconds",
     "actuated_base",
+    "actuated_hold",
     "switch_penalty",
     "waiting_weight",
     "episode_seconds",
@@ -108,6 +109,7 @@ _ADDED_HYPERPARAMETER_DEFAULTS = {
     "observe_exit_lanes": False,
     "minimum_green_seconds": 10.0,
     "actuated_base": False,
+    "actuated_hold": False,
     "switch_penalty": 0.0,
     "waiting_weight": 0.1,
 }
@@ -142,6 +144,8 @@ class DeepMarlConfig:
     minimum_green_seconds: float = 7.0
     actuated_base: bool = False
     """Act on top of the actuated programs: KEEP defers to actuated, NEXT_GREEN ends the green."""
+    actuated_hold: bool = False
+    """With actuated_base, a third action HOLD that pins the green past actuated's gap-out."""
     switch_penalty: float = 0.0
     waiting_weight: float = 0.1
     """Weight of the summed lane mean waiting time in the local reward."""
@@ -174,6 +178,8 @@ class DeepMarlConfig:
             raise ValueError(f"Unknown selected agent IDs: {', '.join(unknown)}.")
         if self.reward_mode not in _REWARD_SUFFIX:
             raise ValueError(f"Unknown reward_mode {self.reward_mode!r}.")
+        if self.actuated_hold and not self.actuated_base:
+            raise ValueError("actuated_hold needs actuated_base.")
         for name in ("episodes", "hidden_size", "update_epochs", "minibatch_size"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be greater than zero.")
@@ -301,6 +307,7 @@ class DeepMarlTrainer:
         "observe_exit_lanes",
         "minimum_green_seconds",
         "actuated_base",
+        "actuated_hold",
     )
     """Settings that change what a checkpoint's weights mean."""
     log_names = ("policy_loss", "value_loss", "entropy")

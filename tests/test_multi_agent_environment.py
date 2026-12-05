@@ -717,3 +717,20 @@ def test_actuated_base_leaves_keep_to_the_actuated_program() -> None:
     assert factory.signals["A26"].actions == [TrafficAction.NEXT_GREEN]
     assert set(result.info["action_results"]) == {"A26"}
     environment.close()
+
+
+def test_hold_pins_the_green_only_on_top_of_actuated() -> None:
+    """HOLD reaches the light as KEEP (pin the green); without actuated_base it is rejected."""
+    config = MultiAgentEnvironmentConfig(agent_ids=("A19", "A26"), actuated_base=True)
+    environment, _traci, factory = make_environment(config)
+    environment.reset()
+    environment.step({"A19": TrafficAction.HOLD, "A26": TrafficAction.KEEP})
+    assert factory.signals["A19"].actions == [TrafficAction.KEEP]
+    assert factory.signals["A26"].actions == []
+    environment.close()
+
+    plain, _traci, _factory = make_environment(MultiAgentEnvironmentConfig(agent_ids=("A19",)))
+    plain.reset()
+    with pytest.raises(ValueError, match="HOLD is only valid"):
+        plain.step({"A19": TrafficAction.HOLD})
+    plain.close()

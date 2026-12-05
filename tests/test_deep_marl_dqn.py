@@ -189,6 +189,20 @@ def test_actuated_base_reaches_the_environment_and_guards_evaluation(tmp_path):
         trainer(False).load_checkpoint(for_training=False)
 
 
+def test_actuated_hold_adds_a_third_q_value_and_needs_actuated_base(tmp_path):
+    from src.training.deep_marl_dqn import DqnConfig, DqnTrainer
+    from tests.test_gym_wrapper import FakeEnvironment, _specs
+
+    with pytest.raises(ValueError, match="needs actuated_base"):
+        DqnConfig(agent_ids=("A19",), actuated_hold=True)
+    trainer = DqnTrainer(
+        DqnConfig(agent_ids=("A19",), hidden_size=16, actuated_base=True, actuated_hold=True),
+        environment_factory=lambda resolved: FakeEnvironment(resolved),
+        space_specs=_specs(("A19",)),
+    )
+    assert trainer.network.q_head.out_features == 3
+
+
 def test_checkpoint_without_exit_lanes_refuses_an_exit_lane_evaluation(tmp_path):
     make_trainer(tmp_path).save_checkpoint()
     with pytest.raises(ValueError, match="observe_exit_lanes"):

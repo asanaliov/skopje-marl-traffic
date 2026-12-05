@@ -147,7 +147,8 @@ class DqnTrainer(DeepMarlTrainer):
         self.warmup_episodes_left = 0
 
     def _build_network(self) -> nn.Module:
-        return SharedQNetwork(self.input_size, self.config.hidden_size)
+        actions = 3 if self.config.actuated_hold else 2
+        return SharedQNetwork(self.input_size, self.config.hidden_size, actions)
 
     def epsilon(self, episode: int) -> float:
         cfg = self.config

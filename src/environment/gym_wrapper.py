@@ -144,9 +144,9 @@ class AgentSpaceSpec:
         )
 
 
-def action_space() -> spaces.Discrete:
-    """Return a new discrete action space: 0 is KEEP, 1 is NEXT_GREEN."""
-    return spaces.Discrete(len(TrafficAction))
+def action_space(count: int = 2) -> spaces.Discrete:
+    """Return a discrete action space: 0 KEEP, 1 NEXT_GREEN (with actuated_base, 2 HOLD)."""
+    return spaces.Discrete(count)
 
 
 def audited_space_specs(
@@ -208,7 +208,7 @@ def observation_vector(
     return np.asarray(features, dtype=OBSERVATION_DTYPE)
 
 
-def _coerce_action(agent_id: str, action: Any) -> TrafficAction:
+def _coerce_action(agent_id: str, action: Any, count: int = 2) -> TrafficAction:
     """Convert one sampled discrete action into a validated TrafficAction."""
     if isinstance(action, TrafficAction):
         return action
@@ -218,10 +218,12 @@ def _coerce_action(agent_id: str, action: Any) -> TrafficAction:
         )
     if isinstance(action, (int, np.integer)):
         try:
+            if not 0 <= int(action) < count:
+                raise ValueError
             return TrafficAction(int(action))
         except ValueError as error:
             valid = ", ".join(
-                f"{member.value}={member.name}" for member in TrafficAction
+                f"{member.value}={member.name}" for member in TrafficAction if member < count
             )
             raise ValueError(
                 f"Action {int(action)} for {agent_id} is outside the discrete "
@@ -232,7 +234,7 @@ def _coerce_action(agent_id: str, action: Any) -> TrafficAction:
         and action.shape == ()
         and action.dtype.kind in "iu"
     ):
-        return _coerce_action(agent_id, action.item())
+        return _coerce_action(agent_id, action.item(), count)
     raise TypeError(
         f"Action for {agent_id} must be an integer action index or a TrafficAction, "
         f"got {type(action).__name__}."
@@ -470,8 +472,9 @@ class CorridorParallelEnv(ParallelEnv):
             agent_id: self._runner.space_specs[agent_id].observation_space()
             for agent_id in self.possible_agents
         }
+        actions = 3 if resolved.actuated_base else 2
         self._action_spaces = {
-            agent_id: action_space() for agent_id in self.possible_agents
+            agent_id: action_space(actions) for agent_id in self.possible_agents
         }
         self._decision_step = 0
 
@@ -561,7 +564,7 @@ class CorridorParallelEnv(ParallelEnv):
             )
 
         traffic_actions = {
-            agent_id: _coerce_action(agent_id, action)
+            agent_id: _coerce_action(agent_id, action, self._action_spaces[agent_id].n)
             for agent_id, action in actions.items()
         }
         result = self._runner.step(traffic_actions)
