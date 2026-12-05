@@ -46,7 +46,7 @@ Use `--help` to see how to resume or evaluate training, set run duration, choose
 | [`summarize_candidates.py`](scripts/analysis/summarize_candidates.py) | Prints computed comparisons for the audited corridor candidates. | `python scripts/analysis/summarize_candidates.py` |
 | [`summarize_experiments.py`](scripts/analysis/summarize_experiments.py) | Summarizes recorded evaluation results by controller and scenario. | `python scripts/analysis/summarize_experiments.py` |
 | [`training_curve.py`](scripts/analysis/training_curve.py) | Reads a training log and extracts reward values, optionally saving them as CSV. | `python scripts/analysis/training_curve.py logs/deep_marl_local_medium_seed42.log --csv results/training_curve.csv` |
-| [`plot_readme_results.py`](scripts/analysis/plot_readme_results.py) | Draws the README results chart (`docs/results_real_signals.svg`): mean waiting time of every controller per demand level. | `python scripts/analysis/plot_readme_results.py` |
+| [`plot_readme_results.py`](scripts/analysis/plot_readme_results.py) | Draws the README results charts in `docs/`: mean waiting time per demand level for every controller, and for the learned ones only. | `python scripts/analysis/plot_readme_results.py` |
 | [`visualize_results.py`](scripts/analysis/visualize_results.py) | Creates the project's result plots from the experiment data. | `python scripts/analysis/visualize_results.py` |
 
 The chart and plotting scripts write visualizations under `results/` by default.

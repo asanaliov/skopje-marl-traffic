@@ -30,6 +30,8 @@ were trained once per setting.
 
 ![Mean waiting time of every controller at each demand level](docs/results_real_signals.svg)
 
+![Mean waiting time of the learned controllers at each demand level](docs/results_rl_controllers.svg)
+
 <details>
 <summary>The numbers behind the chart</summary>
 

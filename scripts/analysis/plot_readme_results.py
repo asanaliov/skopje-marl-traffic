@@ -1,7 +1,8 @@
-"""Draws the README results chart (real_signals, seeds 42-44) into docs/results_real_signals.svg.
+"""Draws the README results charts (real_signals, seeds 42-44) into docs/.
 
 One line per controller: mean waiting time over seeds 42-44 at each demand level, the values of the
-README's results table. Where medium has two training runs, the point is their mean.
+README's results table. Where medium has two training runs, the point is their mean. The first chart
+has every controller, the second only the learned ones.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT = PROJECT_ROOT / "docs" / "results_real_signals.svg"
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "docs"
 
 SCENARIOS = ("Low", "Medium", "High", "Peak")
 BLUE = "#257de0"
@@ -31,14 +32,15 @@ CONTROLLERS = [
     ("Actuated", "#191919", "-", "P", (5.68, 7.44, 12.32, 11.91)),
     ("DQN, SB3 defaults", BLUE, (0, (1, 2)), "o", (None, 8.375, 16.34, None)),
 ]
+LEARNED = ("PPO", "Attention PPO", "DQN")
 INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 
 
-def draw(output: Path) -> Path:
+def draw(output: Path, controllers: list, title: str) -> Path:
     plt.rcParams.update({"font.size": 10, "text.color": INK, "axes.labelcolor": MUTED,
                          "xtick.color": MUTED, "ytick.color": MUTED, "svg.fonttype": "none"})
     fig, ax = plt.subplots(figsize=(9, 5))
-    for label, color, style, marker, values in CONTROLLERS:
+    for label, color, style, marker, values in controllers:
         points = [(x, v) for x, v in enumerate(values) if v is not None]
         ax.plot([p[0] for p in points], [p[1] for p in points], color=color, linestyle=style,
                 linewidth=2, marker=marker, markersize=7, markeredgecolor="white",
@@ -56,8 +58,7 @@ def draw(output: Path) -> Path:
     for side in ("left", "bottom"):
         ax.spines[side].set_color(GRID)
     ax.tick_params(length=0)
-    ax.set_title("Mean waiting time by controller and demand (real_signals, seeds 42–44)",
-                 loc="left", fontweight="bold")
+    ax.set_title(title, loc="left", fontweight="bold")
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False,
               title="ordered by peak result", title_fontsize=9, alignment="left")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -68,8 +69,13 @@ def draw(output: Path) -> Path:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    print(draw(parser.parse_args(argv).output))
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    out = parser.parse_args(argv).output_dir
+    learned = [c for c in CONTROLLERS if c[0].startswith(LEARNED)]
+    print(draw(out / "results_real_signals.svg", CONTROLLERS,
+               "Mean waiting time by controller and demand (real_signals, seeds 42–44)"))
+    print(draw(out / "results_rl_controllers.svg", learned,
+               "Learned controllers only (real_signals, seeds 42–44)"))
     return 0
 
 
