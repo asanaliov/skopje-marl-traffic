@@ -17,17 +17,25 @@ The safe action wrapper keeps the phase order, the 7 s minimum and the 60 s
 maximum green, exactly as for PPO and DQN. Because the order is fixed, the
 controller reaches the highest-pressure phase by stepping through the cycle,
 as a cyclic max-pressure controller does.
+
+The lanes right after the stop line are 0-20 m stubs at 7 of the 8 lights, so
+by default the outgoing term sees almost nothing. With ``downstream_range_m``
+each outgoing lane is followed that far downstream (across unsignalized
+junctions, stopping at the next agent), matching the 150 m the incoming side
+sees; results are then labelled ``max_pressure_downstream``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from src.config import SKOPJE_INITIAL_NETWORK_FILE
 from src.environment.actions import (
     ActionPolicyConfig,
     TrafficAction,
     is_green_phase_state,
 )
+from src.environment.approach_lanes import build_downstream_lanes
 from src.environment.multi_agent_environment import (
     MultiAgentEnvironmentConfig,
     MultiAgentTrafficEnvironment,
@@ -36,6 +44,7 @@ from src.environment.observations import TrafficObservation
 from src.environment.selected_corridor import SELECTED_CORRIDOR
 
 CONTROLLER_NAME = "max_pressure"
+DOWNSTREAM_CONTROLLER_NAME = "max_pressure_downstream"
 DEFAULT_MINIMUM_GREEN_SECONDS = 7.0
 
 PhaseMovements = Mapping[str, tuple[str, ...]]
@@ -112,9 +121,15 @@ class MaxPressureController:
 
     controller_name: str = CONTROLLER_NAME
 
-    def __init__(self, environment: MultiAgentTrafficEnvironment) -> None:
+    def __init__(
+        self, environment: MultiAgentTrafficEnvironment, downstream_range_m: float = 0.0
+    ) -> None:
         self.environment = environment
+        self.downstream_range_m = downstream_range_m
+        if downstream_range_m > 0:
+            self.controller_name = DOWNSTREAM_CONTROLLER_NAME
         self._phases: dict[str, dict[int, PhaseMovements]] = {}
+        self._downstream: dict[str, dict[str, tuple[tuple[str, float | None], ...]]] = {}
 
     def reset(self) -> Mapping[str, TrafficObservation]:
         """Restart the episode and read each light's movements per phase."""
@@ -127,19 +142,34 @@ class MaxPressureController:
             )
             for agent_id, signal in self.environment.traffic_signals.items()
         }
+        if self.downstream_range_m > 0:
+            lights = {
+                agent_id: signal.traffic_light_id
+                for agent_id, signal in self.environment.traffic_signals.items()
+            }
+            self._downstream = {
+                agent_id: build_downstream_lanes(
+                    SKOPJE_INITIAL_NETWORK_FILE,
+                    [out for moves in phases.values() for outs in moves.values() for out in outs],
+                    self.downstream_range_m,
+                    stop_traffic_light_ids=[t for a, t in lights.items() if a != agent_id],
+                )
+                for agent_id, phases in self._phases.items()
+            }
         return observations
 
     def pressures(self, observation: TrafficObservation) -> dict[int, float]:
         """Pressure of every green phase of one agent."""
         phases = self._phases[observation.agent_id]
         incoming = dict(zip(observation.incoming_lane_ids, observation.vehicle_counts))
-        lane = self.environment._traci.lane
-        outgoing = {
-            out: lane.getLastStepVehicleNumber(out)
-            for movements in phases.values()
-            for outs in movements.values()
-            for out in outs
-        }
+        outs = {out for movements in phases.values() for lanes in movements.values() for out in lanes}
+        if self._downstream:
+            signal = self.environment.traffic_signals[observation.agent_id]
+            groups = self._downstream[observation.agent_id]
+            outgoing = {out: signal._count_within(groups[out]) for out in outs}
+        else:
+            lane = self.environment._traci.lane
+            outgoing = {out: lane.getLastStepVehicleNumber(out) for out in outs}
         return {
             index: phase_pressure(movements, incoming, outgoing)
             for index, movements in phases.items()
@@ -157,6 +187,7 @@ class MaxPressureController:
 
 __all__ = [
     "CONTROLLER_NAME",
+    "DOWNSTREAM_CONTROLLER_NAME",
     "MaxPressureController",
     "build_environment_config",
     "choose_action",

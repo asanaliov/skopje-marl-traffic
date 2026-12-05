@@ -8,6 +8,7 @@ from src.config import SKOPJE_INITIAL_NETWORK_FILE
 from src.environment.approach_lanes import (
     _read_net,
     build_approach_lanes,
+    build_downstream_lanes,
     build_lane_exits,
 )
 from src.environment.selected_corridor import SELECTED_CORRIDOR
@@ -78,3 +79,14 @@ def test_lane_exits_follow_each_exit_lane_downstream_to_the_range():
             assert reach >= net.getLane(group[0][0]).getLength()
     longest = max(len(group) for groups in exits.values() for group in groups)
     assert longest > 1
+
+
+def test_downstream_lanes_match_the_lane_exit_groups():
+    tls_id = SELECTED_CORRIDOR.agent_to_traffic_light["A19"]
+    groups = {
+        group[0][0]: group
+        for lane_groups in build_lane_exits(SKOPJE_INITIAL_NETWORK_FILE, tls_id, 150.0).values()
+        for group in lane_groups
+    }
+    downstream = build_downstream_lanes(SKOPJE_INITIAL_NETWORK_FILE, list(groups), 150.0)
+    assert downstream == groups

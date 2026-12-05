@@ -19,7 +19,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.baselines.max_pressure import (
-    CONTROLLER_NAME,
     DEFAULT_MINIMUM_GREEN_SECONDS,
     MaxPressureController,
     build_environment_config,
@@ -41,10 +40,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_MINIMUM_GREEN_SECONDS,
         help=f"Shortest green before a switch (default: {DEFAULT_MINIMUM_GREEN_SECONDS:g}).",
     )
+    parser.add_argument(
+        "--downstream-range",
+        type=float,
+        default=0.0,
+        help="Follow each outgoing lane this many metres downstream (default: 0, the lane only).",
+    )
     return parser.parse_args(argv)
 
 
-def run(scenario: str, seed: int, results_path: Path, minimum_green_seconds: float) -> None:
+def run(
+    scenario: str,
+    seed: int,
+    results_path: Path,
+    minimum_green_seconds: float,
+    downstream_range_m: float = 0.0,
+) -> None:
     config = build_environment_config(scenario, seed, minimum_green_seconds=minimum_green_seconds)
     collector: MetricsCollector | None = None
 
@@ -53,11 +64,11 @@ def run(scenario: str, seed: int, results_path: Path, minimum_green_seconds: flo
             collector.record_step(traci_connection)
 
     environment = MultiAgentTrafficEnvironment(config, on_raw_step=on_raw_step)
-    controller = MaxPressureController(environment)
+    controller = MaxPressureController(environment, downstream_range_m)
     try:
         observations = controller.reset()
         collector = MetricsCollector(
-            controller=CONTROLLER_NAME,
+            controller=controller.controller_name,
             scenario=scenario,
             seed=seed,
             monitored_lanes=sorted(
@@ -84,7 +95,7 @@ def run(scenario: str, seed: int, results_path: Path, minimum_green_seconds: flo
     finally:
         environment.close()
     print(
-        f"{CONTROLLER_NAME} scenario={scenario} seed={seed} "
+        f"{controller.controller_name} scenario={scenario} seed={seed} "
         f"wait={metrics.average_waiting_time:.2f}s "
         f"left={metrics.active_vehicles_remaining} teleports={metrics.teleport_count}"
     )
@@ -92,4 +103,4 @@ def run(scenario: str, seed: int, results_path: Path, minimum_green_seconds: flo
 
 if __name__ == "__main__":
     args = parse_args()
-    run(args.scenario, args.seed, args.results_path, args.min_green)
+    run(args.scenario, args.seed, args.results_path, args.min_green, args.downstream_range)
