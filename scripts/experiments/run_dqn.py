@@ -36,8 +36,9 @@ def default_checkpoint_path(scenario: str, seed: int, reward_mode: str) -> Path:
     return CHECKPOINT_DIR / f"deep_marl_dqn_{reward_mode}_{scenario}_seed{seed}.pt"
 
 
-def parse_args(argv=None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+def build_parser(description: str = __doc__.split("\n\n")[0]):
+    """The DQN parser and its train / evaluate subparsers, for scripts that extend it."""
+    parser = argparse.ArgumentParser(description=description)
     sub = parser.add_subparsers(dest="command", required=True)
     train = sub.add_parser("train")
     _common(train)
@@ -89,21 +90,16 @@ def parse_args(argv=None) -> argparse.Namespace:
             help="Also observe each lane's exit-lane vehicle count (as max pressure uses).",
         )
     evaluate.add_argument("--allow-cross-seed", action="store_true")
-    return parser.parse_args(argv)
+    return parser, sub, train, evaluate
 
 
-def main(argv=None) -> int:
-    args = parse_args(argv)
-    try:
-        from src.training.deep_marl_dqn import DqnConfig, DqnTrainer
-    except ImportError as error:
-        print(f"[ERROR] PyTorch is required: pip install torch ({error})", file=sys.stderr)
-        return 1
+def parse_args(argv=None) -> argparse.Namespace:
+    return build_parser()[0].parse_args(argv)
 
-    checkpoint = args.checkpoint or default_checkpoint_path(
-        args.scenario, args.seed, args.reward_mode
-    )
-    common = dict(
+
+def common_settings(args: argparse.Namespace, checkpoint: Path) -> dict:
+    """Config settings shared by training and evaluation."""
+    return dict(
         agent_ids=tuple(args.agents),
         scenario=args.scenario,
         seed=args.seed,
@@ -121,24 +117,42 @@ def main(argv=None) -> int:
         hidden_size=args.hidden_size,
         observe_exit_lanes=args.exit_lanes,
     )
+
+
+def train_settings(args: argparse.Namespace) -> dict:
+    """Config settings only training uses."""
+    return dict(
+        episodes=args.episodes,
+        learning_rate=args.learning_rate,
+        learning_rate_decay=args.lr_decay,
+        buffer_size=args.buffer_size,
+        gradient_steps=args.gradient_steps,
+        target_update_steps=args.target_update_steps,
+        exploration_fraction=args.exploration_fraction,
+        gamma=args.gamma,
+        torch_seed=args.torch_seed,
+        resume_warmup_episodes=args.resume_warmup,
+    )
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    try:
+        from src.training.deep_marl_dqn import DqnConfig, DqnTrainer
+    except ImportError as error:
+        print(f"[ERROR] PyTorch is required: pip install torch ({error})", file=sys.stderr)
+        return 1
+
+    checkpoint = args.checkpoint or default_checkpoint_path(
+        args.scenario, args.seed, args.reward_mode
+    )
+    common = common_settings(args, checkpoint)
     print(
         f"Shared DQN over {len(args.agents)} agents: "
         f"{' '.join(args.agents)}; reward_mode={args.reward_mode}"
     )
     if args.command == "train":
-        config = DqnConfig(
-            **common,
-            episodes=args.episodes,
-            learning_rate=args.learning_rate,
-            learning_rate_decay=args.lr_decay,
-            buffer_size=args.buffer_size,
-            gradient_steps=args.gradient_steps,
-            target_update_steps=args.target_update_steps,
-            exploration_fraction=args.exploration_fraction,
-            gamma=args.gamma,
-            torch_seed=args.torch_seed,
-            resume_warmup_episodes=args.resume_warmup,
-        )
+        config = DqnConfig(**common, **train_settings(args))
         DqnTrainer(config).train(resume=args.resume)
     else:
         config = DqnConfig(
