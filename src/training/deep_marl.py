@@ -92,6 +92,7 @@ _HYPERPARAMETERS = (
     "reward_clip",
     "decision_interval_seconds",
     "approach_range_m",
+    "observe_exit_lanes",
     "minimum_green_seconds",
     "switch_penalty",
     "waiting_weight",
@@ -103,6 +104,7 @@ _HYPERPARAMETERS = (
 _ADDED_HYPERPARAMETER_DEFAULTS = {
     "learning_rate_decay": False,
     "approach_range_m": 0.0,
+    "observe_exit_lanes": False,
     "minimum_green_seconds": 10.0,
     "switch_penalty": 0.0,
     "waiting_weight": 0.1,
@@ -133,6 +135,8 @@ class DeepMarlConfig:
     cooldown_seconds: float = 600.0
     decision_interval_seconds: float = 5.0
     approach_range_m: float = 150.0
+    observe_exit_lanes: bool = False
+    """Add each lane's exit-lane vehicle count to the observation."""
     minimum_green_seconds: float = 7.0
     switch_penalty: float = 0.0
     waiting_weight: float = 0.1
@@ -287,7 +291,12 @@ class DeepMarlTrainer:
 
     controller_name = CONTROLLER_NAME
     hyperparameters = _HYPERPARAMETERS
-    evaluation_hyperparameters = ("hidden_size", "approach_range_m", "minimum_green_seconds")
+    evaluation_hyperparameters = (
+        "hidden_size",
+        "approach_range_m",
+        "observe_exit_lanes",
+        "minimum_green_seconds",
+    )
     """Settings that change what a checkpoint's weights mean."""
     log_names = ("policy_loss", "value_loss", "entropy")
     """Names printed for the three values ``_update`` returns."""
@@ -303,7 +312,7 @@ class DeepMarlTrainer:
         self.config = config
         self._custom_factory = environment_factory
         self._space_specs = space_specs
-        specs = space_specs or audited_space_specs(config.agent_ids)
+        specs = space_specs or audited_space_specs(config.agent_ids, config.observe_exit_lanes)
         self.max_feature_count = max(s.feature_count for s in specs.values())
         self.input_size = self.max_feature_count + len(config.agent_ids)
         torch.manual_seed(config.torch_seed)
@@ -340,6 +349,7 @@ class DeepMarlTrainer:
             cooldown_seconds=cfg.cooldown_seconds,
             decision_interval_seconds=cfg.decision_interval_seconds,
             approach_range_m=cfg.approach_range_m,
+            observe_exit_lanes=cfg.observe_exit_lanes,
             action_policy=ActionPolicyConfig(minimum_green_seconds=cfg.minimum_green_seconds),
             reward_weights=RewardWeights(
                 waiting_weight=cfg.waiting_weight,

@@ -73,10 +73,22 @@ def build_parser(description: str = __doc__.split("\n\n")[0]):
         default=0.3,
         help="Share of --episodes over which epsilon falls from 1.0 to 0.05 (default: 0.3).",
     )
+    train.add_argument(
+        "--gamma",
+        type=_positive_float,
+        default=0.99,
+        help="Discount per decision step (default: 0.99).",
+    )
     train.add_argument("--torch-seed", type=int, default=0)
     evaluate = sub.add_parser("evaluate")
     _common(evaluate)
     evaluate.add_argument("--hidden-size", type=_positive_int, default=128)
+    for command in (train, evaluate):
+        command.add_argument(
+            "--exit-lanes",
+            action="store_true",
+            help="Also observe each lane's exit-lane vehicle count (as max pressure uses).",
+        )
     evaluate.add_argument("--allow-cross-seed", action="store_true")
     return parser, sub, train, evaluate
 
@@ -103,6 +115,7 @@ def common_settings(args: argparse.Namespace, checkpoint: Path) -> dict:
         results_path=args.results_path,
         gui=args.gui,
         hidden_size=args.hidden_size,
+        observe_exit_lanes=args.exit_lanes,
     )
 
 
@@ -116,6 +129,7 @@ def train_settings(args: argparse.Namespace) -> dict:
         gradient_steps=args.gradient_steps,
         target_update_steps=args.target_update_steps,
         exploration_fraction=args.exploration_fraction,
+        gamma=args.gamma,
         torch_seed=args.torch_seed,
         resume_warmup_episodes=args.resume_warmup,
     )
