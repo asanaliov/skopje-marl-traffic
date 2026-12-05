@@ -266,8 +266,9 @@ class DqnTrainer(DeepMarlTrainer):
 
     def _build_network(self) -> nn.Module:
         cfg = self.config
+        actions = 3 if cfg.actuated_hold else 2
         return SharedQNetwork(
-            self.input_size, cfg.hidden_size, dueling=cfg.dueling, noisy=cfg.noisy
+            self.input_size, cfg.hidden_size, actions, dueling=cfg.dueling, noisy=cfg.noisy
         )
 
     def epsilon(self, episode: int) -> float:

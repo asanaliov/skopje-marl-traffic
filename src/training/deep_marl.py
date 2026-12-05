@@ -92,8 +92,10 @@ _HYPERPARAMETERS = (
     "reward_clip",
     "decision_interval_seconds",
     "approach_range_m",
+    "observe_exit_lanes",
     "minimum_green_seconds",
     "actuated_base",
+    "actuated_hold",
     "switch_penalty",
     "waiting_weight",
     "episode_seconds",
@@ -104,8 +106,10 @@ _HYPERPARAMETERS = (
 _ADDED_HYPERPARAMETER_DEFAULTS = {
     "learning_rate_decay": False,
     "approach_range_m": 0.0,
+    "observe_exit_lanes": False,
     "minimum_green_seconds": 10.0,
     "actuated_base": False,
+    "actuated_hold": False,
     "dueling": False,
     "noisy": False,
     "prioritized": False,
@@ -140,9 +144,13 @@ class DeepMarlConfig:
     cooldown_seconds: float = 600.0
     decision_interval_seconds: float = 5.0
     approach_range_m: float = 150.0
+    observe_exit_lanes: bool = False
+    """Add each lane's exit-lane vehicle count to the observation."""
     minimum_green_seconds: float = 7.0
     actuated_base: bool = False
     """Act on top of the actuated programs: KEEP defers to actuated, NEXT_GREEN ends the green."""
+    actuated_hold: bool = False
+    """With actuated_base, a third action HOLD that pins the green past actuated's gap-out."""
     switch_penalty: float = 0.0
     waiting_weight: float = 0.1
     """Weight of the summed lane mean waiting time in the local reward."""
@@ -175,6 +183,8 @@ class DeepMarlConfig:
             raise ValueError(f"Unknown selected agent IDs: {', '.join(unknown)}.")
         if self.reward_mode not in _REWARD_SUFFIX:
             raise ValueError(f"Unknown reward_mode {self.reward_mode!r}.")
+        if self.actuated_hold and not self.actuated_base:
+            raise ValueError("actuated_hold needs actuated_base.")
         for name in ("episodes", "hidden_size", "update_epochs", "minibatch_size"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be greater than zero.")
@@ -299,8 +309,10 @@ class DeepMarlTrainer:
     evaluation_hyperparameters = (
         "hidden_size",
         "approach_range_m",
+        "observe_exit_lanes",
         "minimum_green_seconds",
         "actuated_base",
+        "actuated_hold",
     )
     """Settings that change what a checkpoint's weights mean."""
     log_names = ("policy_loss", "value_loss", "entropy")
@@ -317,7 +329,7 @@ class DeepMarlTrainer:
         self.config = config
         self._custom_factory = environment_factory
         self._space_specs = space_specs
-        specs = space_specs or audited_space_specs(config.agent_ids)
+        specs = space_specs or audited_space_specs(config.agent_ids, config.observe_exit_lanes)
         self.max_feature_count = max(s.feature_count for s in specs.values())
         self.input_size = self.max_feature_count + len(config.agent_ids)
         torch.manual_seed(config.torch_seed)
@@ -354,6 +366,7 @@ class DeepMarlTrainer:
             cooldown_seconds=cfg.cooldown_seconds,
             decision_interval_seconds=cfg.decision_interval_seconds,
             approach_range_m=cfg.approach_range_m,
+            observe_exit_lanes=cfg.observe_exit_lanes,
             action_policy=ActionPolicyConfig(minimum_green_seconds=cfg.minimum_green_seconds),
             reward_weights=RewardWeights(
                 waiting_weight=cfg.waiting_weight,

@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 from src.config import SKOPJE_INITIAL_NETWORK_FILE
-from src.environment.approach_lanes import _read_net, build_approach_lanes
+from src.environment.approach_lanes import (
+    _read_net,
+    build_approach_lanes,
+    build_downstream_lanes,
+    build_lane_exits,
+)
 from src.environment.selected_corridor import SELECTED_CORRIDOR
 
 pytest.importorskip("sumolib")
@@ -58,3 +63,30 @@ def test_exit_lanes_start_at_the_lights_outgoing_lanes_and_stay_in_range():
     assert len(exits) > len(direct), "150 m must reach past the first exit lanes"
     for lane_id, end in exits.items():
         assert end is None or 0.0 <= end <= net.getLane(lane_id).getLength()
+
+
+def test_lane_exits_follow_each_exit_lane_downstream_to_the_range():
+    net = _read_net(str(SKOPJE_INITIAL_NETWORK_FILE))
+    tls_id = SELECTED_CORRIDOR.agent_to_traffic_light["A19"]
+    exits = build_lane_exits(SKOPJE_INITIAL_NETWORK_FILE, tls_id, 150.0)
+    assert set(exits) == set(_controlled_lanes("A19"))
+    for groups in exits.values():
+        assert groups
+        for group in groups:
+            reach = sum(
+                net.getLane(lane).getLength() if end is None else end for lane, end in group
+            )
+            assert reach >= net.getLane(group[0][0]).getLength()
+    longest = max(len(group) for groups in exits.values() for group in groups)
+    assert longest > 1
+
+
+def test_downstream_lanes_match_the_lane_exit_groups():
+    tls_id = SELECTED_CORRIDOR.agent_to_traffic_light["A19"]
+    groups = {
+        group[0][0]: group
+        for lane_groups in build_lane_exits(SKOPJE_INITIAL_NETWORK_FILE, tls_id, 150.0).values()
+        for group in lane_groups
+    }
+    downstream = build_downstream_lanes(SKOPJE_INITIAL_NETWORK_FILE, list(groups), 150.0)
+    assert downstream == groups
