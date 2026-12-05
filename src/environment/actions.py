@@ -12,6 +12,8 @@ class TrafficAction(IntEnum):
 
     KEEP = 0
     NEXT_GREEN = 1
+    HOLD = 2
+    """Only with ``actuated_base``: pin the green to the next decision, as KEEP does otherwise."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -318,7 +318,7 @@ def test_spaces_are_bounded_ratios_and_two_discrete_actions() -> None:
 
     action_space = environment.action_space("A19")
     assert isinstance(action_space, spaces.Discrete)
-    assert action_space.n == len(TrafficAction) == 2
+    assert action_space.n == 2
 
 
 def test_spaces_are_the_same_object_on_every_lookup() -> None:
@@ -499,3 +499,18 @@ def test_single_agent_environment_rejects_an_uncontrolled_agent() -> None:
     """Only corridor agents can be wrapped."""
     with pytest.raises(ValueError, match="Unknown selected agent IDs"):
         SingleAgentTrafficEnv("A99")
+
+
+def test_actuated_base_offers_a_third_action():
+    """On top of actuated, index 2 is HOLD; elsewhere it stays outside the space."""
+    config = MultiAgentEnvironmentConfig(agent_ids=("A19",), actuated_base=True)
+    environment = CorridorParallelEnv(
+        config,
+        space_specs=_specs(config.agent_ids),
+        environment_factory=lambda resolved: FakeEnvironment(resolved),
+    )
+    assert environment.action_space("A19").n == 3
+    environment.reset()
+    environment.step({"A19": 2})
+    with pytest.raises(ValueError, match="outside the discrete"):
+        environment.step({"A19": 3})

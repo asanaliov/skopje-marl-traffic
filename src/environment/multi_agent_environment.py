@@ -75,7 +75,8 @@ class MultiAgentEnvironmentConfig:
     approach_range_m: float = 0.0
     """Observe each controlled lane this far upstream (0: the lane only)."""
     actuated_base: bool = False
-    """KEEP leaves the light to its own actuated program; only NEXT_GREEN acts."""
+    """KEEP leaves the light to its own actuated program; NEXT_GREEN ends the green and
+    HOLD pins it to the next decision."""
 
     def __post_init__(self) -> None:
         """Validate values and normalize configured agents to corridor order."""
@@ -504,6 +505,8 @@ class MultiAgentTrafficEnvironment:
                 for agent_id, action in invalid_actions.items()
             )
             raise ValueError(f"Invalid traffic actions: {details}.")
+        if not self.config.actuated_base and TrafficAction.HOLD in actions.values():
+            raise ValueError("HOLD is only valid with actuated_base.")
 
     def _advance_simulation(self) -> tuple[int, int]:
         """Advance one decision interval one SUMO step at a time."""
@@ -635,13 +638,16 @@ class MultiAgentTrafficEnvironment:
                 for agent_id in self.agent_ids:
                     if agent_id not in actions:
                         continue
+                    action = actions[agent_id]
                     # KEEP would pin the green until the next decision; leaving the
                     # light alone lets actuated end it on a gap within the interval
-                    if self.config.actuated_base and actions[agent_id] is TrafficAction.KEEP:
+                    if self.config.actuated_base and action is TrafficAction.KEEP:
                         continue
+                    if action is TrafficAction.HOLD:
+                        action = TrafficAction.KEEP
                     action_results[agent_id] = self._traffic_signals[
                         agent_id
-                    ].apply_action(actions[agent_id])
+                    ].apply_action(action)
 
             departed_this_step, arrived_this_step = self._advance_simulation()
             for agent_id in self.agent_ids:

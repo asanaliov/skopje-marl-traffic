@@ -81,6 +81,11 @@ def parse_args(argv=None) -> argparse.Namespace:
             action="store_true",
             help="Act on top of the actuated programs: KEEP leaves the light to actuated.",
         )
+        subparser.add_argument(
+            "--actuated-hold",
+            action="store_true",
+            help="With --actuated-base, add a third action that holds the green.",
+        )
     evaluate.add_argument("--hidden-size", type=_positive_int, default=128)
     evaluate.add_argument("--allow-cross-seed", action="store_true")
     return parser.parse_args(argv)
@@ -107,6 +112,7 @@ def main(argv=None) -> int:
         approach_range_m=args.approach_range,
         minimum_green_seconds=args.min_green,
         actuated_base=args.actuated_base,
+        actuated_hold=args.actuated_hold,
         switch_penalty=args.switch_penalty,
         waiting_weight=args.waiting_weight,
         reward_mode=args.reward_mode,
