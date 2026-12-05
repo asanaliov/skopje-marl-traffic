@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 QUEUE_SPEED_THRESHOLD_MPS = 0.1
@@ -120,6 +120,28 @@ class ObservationNormalizationConfig:
         if self.lane_speed_caps is not None:
             for cap in self.lane_speed_caps:
                 _validate_positive_cap(float(cap), "lane_speed_caps entry")
+
+
+CAP_REFERENCE_RANGE_M = 150.0
+"""Approach range the default queue and count caps were sized for."""
+
+
+def range_scaled_normalization(approach_range_m: float) -> ObservationNormalizationConfig | None:
+    """Return caps grown with the approach range, or None to keep the defaults.
+
+    A longer range counts longer queues, so fixed caps would saturate and hide
+    exactly the growth the range was meant to show. Ranges up to 150 m keep the
+    original caps, so existing checkpoints encode identically.
+    """
+    if approach_range_m <= CAP_REFERENCE_RANGE_M:
+        return None
+    scale = approach_range_m / CAP_REFERENCE_RANGE_M
+    base = ObservationNormalizationConfig()
+    return replace(
+        base,
+        queue_cap=base.queue_cap * scale,
+        vehicle_count_cap=base.vehicle_count_cap * scale,
+    )
 
 
 def _clip_ratio(value: float, cap: float) -> float:
