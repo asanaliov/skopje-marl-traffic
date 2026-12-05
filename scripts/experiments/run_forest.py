@@ -37,9 +37,16 @@ def parse_args(argv=None):
     evaluate = sub.add_parser("evaluate")
     _common(evaluate)
     evaluate.add_argument("--allow-cross-seed", action="store_true")
-    # the unused DQN network inside the trainer needs a size
+    # the unused DQN network inside the trainer needs a size; the DQN-only options are off
     for subparser in (train, evaluate):
-        subparser.set_defaults(hidden_size=128)
+        subparser.set_defaults(
+            hidden_size=128,
+            actuated_base=False,
+            actuated_hold=False,
+            dueling=False,
+            noisy=False,
+            exit_lanes=False,
+        )
     return parser.parse_args(argv)
 
 
