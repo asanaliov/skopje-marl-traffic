@@ -124,6 +124,8 @@ Mean wait in seconds, with the range of vehicles left in brackets:
 | with a third HOLD action | `--actuated-base --actuated-hold` | 12.80 (0–2) | 12.14 (1–2) |
 | PN_D3QN on top of actuated | `--actuated-base --dueling --noisy --prioritized` | 12.68 (0–2) | 12.13 (0–2) |
 
+![Mean waiting time of every attempt on high demand, seeds 45–47](docs/closing_the_gap.svg)
+
 - **Seeing more** did not help. That covers the 300 m view above, and exit-lane counts in the observation
   (`--exit-lanes`) on medium (7.46 vs 7.61 s).
 - **Deciding every 2 s** instead of 5 s (`--decision-interval 2 --gamma 0.996`, with gradient steps, target updates and buffer scaled by 2.5, so the
