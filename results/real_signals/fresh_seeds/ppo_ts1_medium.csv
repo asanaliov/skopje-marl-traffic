@@ -1,0 +1,4 @@
+controller,scenario,seed,simulation_seconds,average_waiting_time,average_queue_length,max_queue_length,average_speed,throughput,departed_vehicles,arrived_vehicles,total_stopped_vehicles,active_vehicles_remaining,teleport_count,total_reward,fixed_green_seconds,demand_seconds,cooldown_seconds
+marl_deep_ppo,medium,45,4200.0,8.612222222222222,11.851190476190476,28,8.714311997391894,1799,1800,1799,1689,1,0,-34530.037244178355,,3600.0,600.0
+marl_deep_ppo,medium,46,4200.0,7.734444444444445,10.557619047619047,27,8.740767309286907,1799,1800,1799,1690,1,0,-30227.39157421887,,3600.0,600.0
+marl_deep_ppo,medium,47,4200.0,7.791111111111111,11.355238095238095,29,8.93059604979231,1798,1800,1798,1679,2,0,-33545.3019015789,,3600.0,600.0
