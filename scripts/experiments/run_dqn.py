@@ -82,6 +82,12 @@ def build_parser(description: str = __doc__.split("\n\n")[0]):
     train.add_argument("--torch-seed", type=int, default=0)
     evaluate = sub.add_parser("evaluate")
     _common(evaluate)
+    for subparser in (train, evaluate):
+        subparser.add_argument(
+            "--actuated-base",
+            action="store_true",
+            help="Act on top of the actuated programs: KEEP leaves the light to actuated.",
+        )
     evaluate.add_argument("--hidden-size", type=_positive_int, default=128)
     for command in (train, evaluate):
         command.add_argument(
@@ -108,6 +114,7 @@ def common_settings(args: argparse.Namespace, checkpoint: Path) -> dict:
         decision_interval_seconds=args.decision_interval,
         approach_range_m=args.approach_range,
         minimum_green_seconds=args.min_green,
+        actuated_base=args.actuated_base,
         switch_penalty=args.switch_penalty,
         waiting_weight=args.waiting_weight,
         reward_mode=args.reward_mode,

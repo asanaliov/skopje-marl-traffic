@@ -94,6 +94,7 @@ _HYPERPARAMETERS = (
     "approach_range_m",
     "observe_exit_lanes",
     "minimum_green_seconds",
+    "actuated_base",
     "switch_penalty",
     "waiting_weight",
     "episode_seconds",
@@ -106,6 +107,7 @@ _ADDED_HYPERPARAMETER_DEFAULTS = {
     "approach_range_m": 0.0,
     "observe_exit_lanes": False,
     "minimum_green_seconds": 10.0,
+    "actuated_base": False,
     "switch_penalty": 0.0,
     "waiting_weight": 0.1,
 }
@@ -138,6 +140,8 @@ class DeepMarlConfig:
     observe_exit_lanes: bool = False
     """Add each lane's exit-lane vehicle count to the observation."""
     minimum_green_seconds: float = 7.0
+    actuated_base: bool = False
+    """Act on top of the actuated programs: KEEP defers to actuated, NEXT_GREEN ends the green."""
     switch_penalty: float = 0.0
     waiting_weight: float = 0.1
     """Weight of the summed lane mean waiting time in the local reward."""
@@ -296,6 +300,7 @@ class DeepMarlTrainer:
         "approach_range_m",
         "observe_exit_lanes",
         "minimum_green_seconds",
+        "actuated_base",
     )
     """Settings that change what a checkpoint's weights mean."""
     log_names = ("policy_loss", "value_loss", "entropy")
@@ -357,6 +362,7 @@ class DeepMarlTrainer:
             ),
             gui=cfg.gui,
             reward_mode=cfg.reward_mode,
+            actuated_base=cfg.actuated_base,
         )
 
     # -------------------------------------------------------------- episodes

@@ -164,6 +164,31 @@ def test_fresh_runs_ignore_the_resume_warmup(tmp_path):
     assert not all(torch.equal(a, b) for a, b in zip(before, trainer.network.parameters()))
 
 
+def test_actuated_base_reaches_the_environment_and_guards_evaluation(tmp_path):
+    from src.training.deep_marl_dqn import DqnConfig, DqnTrainer
+    from tests.test_gym_wrapper import FakeEnvironment, _specs
+
+    def trainer(actuated_base):
+        return DqnTrainer(
+            DqnConfig(
+                agent_ids=("A19", "A26"),
+                episodes=1,
+                checkpoint_path=tmp_path / "dqn.pt",
+                results_path=tmp_path / "results.csv",
+                hidden_size=16,
+                actuated_base=actuated_base,
+            ),
+            environment_factory=lambda resolved: FakeEnvironment(resolved),
+            space_specs=_specs(("A19", "A26")),
+        )
+
+    hybrid = trainer(True)
+    assert hybrid._environment_config().actuated_base
+    hybrid.save_checkpoint()
+    with pytest.raises(ValueError, match="actuated_base"):
+        trainer(False).load_checkpoint(for_training=False)
+
+
 def test_checkpoint_without_exit_lanes_refuses_an_exit_lane_evaluation(tmp_path):
     make_trainer(tmp_path).save_checkpoint()
     with pytest.raises(ValueError, match="observe_exit_lanes"):

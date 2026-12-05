@@ -78,6 +78,8 @@ class MultiAgentEnvironmentConfig:
     neighbor_reward_weight: float = 0.3
     approach_range_m: float = 0.0
     """Observe each controlled lane this far upstream (0: the lane only)."""
+    actuated_base: bool = False
+    """KEEP leaves the light to its own actuated program; only NEXT_GREEN acts."""
     observe_exit_lanes: bool = False
     """Also observe, per incoming lane, the vehicles up to ``approach_range_m`` past its exits."""
 
@@ -162,6 +164,8 @@ class MultiAgentEnvironmentConfig:
             raise ValueError("gui must be a boolean.")
         if not isinstance(self.require_complete_action_mappings, bool):
             raise ValueError("require_complete_action_mappings must be a boolean.")
+        if not isinstance(self.actuated_base, bool):
+            raise ValueError("actuated_base must be a boolean.")
         if not isinstance(self.action_policy, ActionPolicyConfig):
             raise TypeError("action_policy must be an ActionPolicyConfig.")
         if not isinstance(self.reward_weights, RewardWeights):
@@ -648,10 +652,15 @@ class MultiAgentTrafficEnvironment:
             if actions is not None:
                 self._validate_actions(actions)
                 for agent_id in self.agent_ids:
-                    if agent_id in actions:
-                        action_results[agent_id] = self._traffic_signals[
-                            agent_id
-                        ].apply_action(actions[agent_id])
+                    if agent_id not in actions:
+                        continue
+                    # KEEP would pin the green until the next decision; leaving the
+                    # light alone lets actuated end it on a gap within the interval
+                    if self.config.actuated_base and actions[agent_id] is TrafficAction.KEEP:
+                        continue
+                    action_results[agent_id] = self._traffic_signals[
+                        agent_id
+                    ].apply_action(actions[agent_id])
 
             departed_this_step, arrived_this_step = self._advance_simulation()
             for agent_id in self.agent_ids:
