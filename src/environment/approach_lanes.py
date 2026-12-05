@@ -148,3 +148,18 @@ def build_lane_exits(
         )
         for lane_id, outs in exits.items()
     }
+
+
+def build_downstream_lanes(
+    net_file: Path,
+    lane_ids: Iterable[str],
+    range_m: float,
+    stop_traffic_light_ids: Iterable[str] = (),
+) -> dict[str, tuple[tuple[str, float | None], ...]]:
+    """Per lane, that lane followed ``range_m`` downstream, as in `build_lane_exits`."""
+    net = _read_net(str(net_file))
+    stop_nodes = _stop_nodes(net, stop_traffic_light_ids)
+    return {
+        lane_id: tuple(_walk_downstream(net, (lane_id,), range_m, stop_nodes).items())
+        for lane_id in dict.fromkeys(lane_ids)
+    }
