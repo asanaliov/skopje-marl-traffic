@@ -1,0 +1,4 @@
+controller,scenario,seed,simulation_seconds,average_waiting_time,average_queue_length,max_queue_length,average_speed,throughput,departed_vehicles,arrived_vehicles,total_stopped_vehicles,active_vehicles_remaining,teleport_count,total_reward,fixed_green_seconds,demand_seconds,cooldown_seconds
+marl_deep_dqn,high,45,4200.0,12.175666666666666,22.046666666666667,50,8.14040895803062,2998,3000,2998,2862,2,0,-58236.57097989321,,3600.0,600.0
+marl_deep_dqn,high,46,4187.0,12.291666666666666,22.530212562694054,53,7.138624044569563,3000,3000,3000,2877,0,0,-59676.91705985367,,3600.0,600.0
+marl_deep_dqn,high,47,4200.0,11.923333333333334,21.24,47,7.886747941138482,2999,3000,2999,2867,1,0,-56537.6705327332,,3600.0,600.0

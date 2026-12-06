@@ -80,3 +80,13 @@ results/**/*.lock
 !results/real_signals/tuning_dqn/*.csv
 !results/real_signals/seeds_45_47/seeds_45_47.csv
 !results/real_signals/max_pressure.csv
+# held-out seeds per training run and the attempts to close the gap to actuated control
+!results/real_signals/fresh_seeds/*.csv
+!results/real_signals/approach_range/*.csv
+!results/real_signals/exit_lanes/*.csv
+!results/real_signals/interval/*.csv
+!results/real_signals/dqfd/*.csv
+!results/real_signals/forest/*.csv
+!results/real_signals/hybrid/*.csv
+!results/real_signals/pn_d3qn/*.csv
+!results/real_signals/ckpt_select/*.csv

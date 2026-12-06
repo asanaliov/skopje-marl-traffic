@@ -124,6 +124,8 @@ Mean wait in seconds, with the range of vehicles left in brackets:
 | with a third HOLD action | `--actuated-base --actuated-hold` | 12.80 (0–2) | 12.14 (1–2) |
 | PN_D3QN on top of actuated | `--actuated-base --dueling --noisy --prioritized` | 12.68 (0–2) | 12.13 (0–2) |
 
+![Mean waiting time of every attempt on high demand, seeds 45–47](docs/closing_the_gap.svg)
+
 - **Seeing more** did not help. That covers the 300 m view above, and exit-lane counts in the observation
   (`--exit-lanes`) on medium (7.46 vs 7.61 s).
 - **Deciding every 2 s** instead of 5 s (`--decision-interval 2 --gamma 0.996`, with gradient steps, target updates and buffer scaled by 2.5, so the
@@ -141,8 +143,8 @@ Mean wait in seconds, with the range of vehicles left in brackets:
   alone or ends the green early. The agent learned to act mainly at A19 and A20. The selected snapshot ties with
   actuated control: better on seed 47, worse on 45 and 46. Its snapshots on seed 42 ranged from 12.28 to 13.89 s.
 
-Code: PRs #95–#103. Raw rows: `results/real_signals/{range,interval,dqfd,forest,hybrid,pn_d3qn,ckpt_select}/`
-(not in git).
+Code: PRs #95–#103. Raw rows: `results/real_signals/{approach_range,exit_lanes,interval,dqfd,forest,hybrid,pn_d3qn,ckpt_select}/`;
+held-out seeds 45–47 for every training run, including the second medium runs: `results/real_signals/fresh_seeds/`.
 
 ### Max pressure
 
